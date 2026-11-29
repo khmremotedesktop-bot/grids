@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>착시 블록 성</title>
+<style>
+  :root{
+    --bg:#f6f4f0; --ink:#3a2e2a; --soft:#8a7f78; --tray:#ece8e1; --btn:#ffffff;
+    --accent:#ff7eb6; --gold:#f5b700;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .bar{position:fixed;left:0;right:0;display:flex;align-items:center;gap:10px;padding:10px 16px;pointer-events:none}
+  .bar > *{pointer-events:auto}
+  #topbar{top:0}
+  #bottombar{bottom:0;justify-content:center;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .rbtn{width:46px;height:46px;border-radius:50%;border:2px solid #cfc8c0;background:var(--btn);
+    font-size:20px;display:grid;place-items:center;cursor:pointer;color:var(--ink);box-shadow:0 2px 0 #d9d2ca}
+  .rbtn:active{transform:translateY(2px);box-shadow:none}
+  #lvTitle{flex:1;text-align:center;font-weight:800;font-size:18px;line-height:1.15}
+  #lvTitle small{display:block;font-weight:600;font-size:12px;color:var(--soft)}
+  #score{min-width:46px;text-align:right;font-weight:800;font-size:16px}
+  .pill{height:48px;padding:0 20px;border-radius:24px;border:2px solid #cfc8c0;background:var(--btn);font-size:16px;
+    font-weight:800;color:var(--ink);cursor:pointer;box-shadow:0 2px 0 #d9d2ca;font-family:inherit}
+  .pill:active{transform:translateY(2px);box-shadow:none}
+  #btnHint{background:#fff4c2;border-color:#f0c400;box-shadow:0 2px 0 #d9ab00;transition:transform .3s}
+  #btnHint.hidden{display:none}
+  #btnHint.pop{animation:pop .6s ease, wiggle 1.6s ease 0.6s infinite}
+  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+  @keyframes wiggle{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-8deg)}90%{transform:rotate(8deg)}95%{transform:rotate(-4deg)}}
+  #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;
+    border-radius:14px;font-weight:700;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+  #toast.show{opacity:.92}
+  .overlay{position:fixed;inset:0;background:rgba(246,244,240,.94);display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:16px;padding:24px 16px;text-align:center;z-index:5}
+  .overlay.hidden{display:none}
+  .overlay h1{margin:0;font-size:40px;letter-spacing:-1px}
+  .overlay h2{margin:0;font-size:30px}
+  .overlay p{margin:0;color:var(--soft);font-size:16px;line-height:1.5;max-width:340px}
+  .big{height:58px;font-size:20px;padding:0 34px;background:var(--accent);color:#fff;border-color:#e0609a;box-shadow:0 3px 0 #c84d84}
+  .stars{font-size:44px;letter-spacing:6px}
+  .stars .off{filter:grayscale(1);opacity:.25}
+  #lvGrid{display:grid;grid-template-columns:repeat(4,70px);gap:12px}
+  .lvb{width:70px;height:78px;border-radius:16px;border:2px solid #cfc8c0;background:#fff;font-family:inherit;
+    font-weight:800;font-size:22px;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .lvb small{font-size:11px;letter-spacing:1px}
+  .lvb.locked{opacity:.4;cursor:default}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  #titleArt{width:220px;height:160px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="topbar" class="bar">
+  <button class="rbtn" id="btnHome" title="처음 화면">🏠</button>
+  <button class="rbtn" id="btnLevels" title="레벨 선택">▦</button>
+  <div id="lvTitle"></div>
+  <div id="score">⭐ 0</div>
+</div>
+<div id="bottombar" class="bar">
+  <button class="pill" id="btnReset">↺ 다시 놓기</button>
+  <button class="pill hidden" id="btnHint">💡 힌트</button>
+</div>
+<div id="toast"></div>
+
+<div class="overlay" id="ovTitle">
+  <canvas id="titleArt" width="440" height="320"></canvas>
+  <h1>착시 블록 성</h1>
+  <p>아래 블록을 끌어다 위에 쌓아서<br>똑같은 <b>착시 그림</b>을 만들어요.<br>성공하면 공주님이 문을 열고 들어가요! 👑</p>
+  <div class="row">
+    <button class="pill big" id="btnStart">시작하기</button>
+  </div>
+  <button class="pill" id="btnTitleLevels">레벨 선택</button>
+</div>
+
+<div class="overlay hidden" id="ovLevels">
+  <h2>레벨 선택</h2>
+  <div id="lvGrid"></div>
+  <button class="pill" id="btnCloseLevels">닫기</button>
+</div>
+
+<div class="overlay hidden" id="ovResult">
+  <h2 id="resTitle">성공!</h2>
+  <div class="stars" id="resStars"></div>
+  <p id="resText"></p>
+  <div class="row">
+    <button class="pill" id="btnRetry">↺ 다시 하기</button>
+    <button class="pill big" id="btnNext">다음 레벨 ▶</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= 기본 수학: 등각(아이소메트릭) 삼각형 격자 =================
+   화면은 삼각형 격자. 격자점 (i,j) → 화면 (ox + i*w, oy + j*S/2), w = S*√3/2.
+   삼각형 (i,k): (i+k) 짝수 → 오른쪽을 향함, 홀수 → 왼쪽을 향함.
+   정육면체 (x,y,z) 하나는 삼각형 6개 = 윗면 2 + 왼면 2 + 오른면 2.
+   조각은 놓은 순서대로 겹쳐 그려지므로(나중 것이 위), 3D로는 불가능한 그림도 만들 수 있다. */
+const R3 = Math.sqrt(3) / 2;
+const mod2 = n => ((n % 2) + 2) % 2;
+const TOP = 1, LEFT = 2, RIGHT = 3;
+const key = (i, k) => i + "," + k;
+
+function cubeTris(x, y, z) {
+  const i = x - y, j = x + y - 2 * z;
+  return [[i-1, j-2, TOP], [i, j-2, TOP], [i-1, j-1, LEFT], [i-1, j, LEFT], [i, j-1, RIGHT], [i, j, RIGHT]];
+}
+function triVerts(i, k) {
+  return mod2(i + k) === 0 ? [[i, k], [i, k+2], [i+1, k+1]] : [[i+1, k], [i+1, k+2], [i, k+1]];
+}
+// 이웃 삼각형과 공유하는 변: [ni, nk, 꼭짓점A, 꼭짓점B, 종류]
+function triEdges(i, k) {
+  if (mod2(i + k) === 0) return [[i-1, k, [i, k], [i, k+2], "v"], [i, k-1, [i, k], [i+1, k+1], "u"], [i, k+1, [i, k+2], [i+1, k+1], "l"]];
+  return [[i+1, k, [i+1, k], [i+1, k+2], "v"], [i, k-1, [i, k+1], [i+1, k], "u"], [i, k+1, [i, k+1], [i+1, k+2], "l"]];
+}
+// 같은 면(마름모)의 짝인지
+function isPartner(f, i, k, kind) {
+  const right = mod2(i + k) === 0;
+  if (f === TOP) return kind === "v";
+  if (f === RIGHT) return right ? kind === "u" : kind === "l";
+  return right ? kind === "l" : kind === "u";
+}
+function pieceTris(cubes) {
+  const m = new Map();
+  [...cubes].sort((a, b) => (a[0]+a[1]+a[2]) - (b[0]+b[1]+b[2]))
+    .forEach(c => cubeTris(c[0], c[1], c[2]).forEach(([i, k, f]) => m.set(key(i, k), [i, k, f])));
+  return [...m.values()];
+}
+
+/* ================= 레벨 (3D 좌표로 정답 배치를 적음, 순서 = 뒤에서 앞으로) ================= */
+const bar = (x, y, z, dx, dy, dz, n) => Array.from({ length: n }, (_, t) => [x + dx*t, y + dy*t, z + dz*t]);
+const PALETTES = [
+  { top: "#f6d365", left: "#ec9a86", right: "#8f3f33" },   // 노랑/살구
+  { top: "#f7d9f1", left: "#e58cc2", right: "#7c4fa6" },   // 분홍/보라
+  { top: "#d3e3f7", left: "#7395da", right: "#4b3b9c" },   // 하늘/남색
+  { top: "#dcf1c8", left: "#8fd08a", right: "#2e7f6f" },   // 연두/초록
+  { top: "#ffe0b8", left: "#ffa76b", right: "#b3501f" },   // 주황
+  { top: "#e6dcff", left: "#a58cf0", right: "#4e3a99" },   // 라벤더
+  { top: "#d1f2ef", left: "#5fc7bd", right: "#1f6d73" },   // 민트
+  { top: "#ffd6d6", left: "#f07a7a", right: "#8c2a3c" },   // 딸기
+];
+const LEVELS = [
+  { name: "첫 걸음", sub: "조각을 끌어서 회색 그림 위에 올려요", pal: 0,
+    pieces: [bar(0,0,0, 1,0,0, 3), bar(0,1,0, 0,1,0, 2)] },
+  { name: "계단", sub: "뒤에 있는 것부터 놓아요", pal: 1,
+    pieces: [bar(0,0,0, 0,0,1, 3), bar(1,0,0, 0,0,1, 2), [[2,0,0]]] },
+  { name: "아치 문", sub: "기둥을 먼저, 지붕은 나중에", pal: 2,
+    pieces: [bar(0,0,0, 0,0,1, 3), bar(3,0,0, 0,0,1, 3), bar(0,0,3, 1,0,0, 2), bar(2,0,3, 1,0,0, 2)] },
+  { name: "피라미드", sub: "숨은 블록은 안 보여도 괜찮아요", pal: 3,
+    pieces: [bar(0,0,0, 1,0,0, 3), bar(0,1,0, 1,0,0, 3), bar(0,2,0, 1,0,0, 3),
+             [[0,0,1],[1,0,1],[0,1,1]], [[1,1,1]], [[0,0,2]]] },
+  { name: "불가능한 삼각형", sub: "겹치는 순서가 착시를 만들어요!", pal: 4,
+    pieces: [bar(4,4,1, 0,0,1, 4), [[1,0,0],[2,0,0]], [[3,0,0],[4,0,0]], bar(4,1,0, 0,1,0, 4)] },
+  { name: "엇갈린 다리", sub: "두 다리가 같은 블록에서 만나요", pal: 5,
+    pieces: [bar(4,0,1, 0,0,1, 2), bar(4,1,2, 0,1,0, 4), bar(4,4,3, 0,0,1, 2), [[1,0,0],[2,0,0]], [[3,0,0],[4,0,0]]] },
+  { name: "큰 불가능 삼각형", sub: "조각이 많아졌어요", pal: 6,
+    pieces: [[[5,5,1],[5,5,2]], bar(5,5,3, 0,0,1, 3), bar(1,0,0, 1,0,0, 3), [[4,0,0],[5,0,0],[5,1,0]],
+             bar(5,2,0, 0,1,0, 2), [[5,4,0],[5,5,0]]] },
+  { name: "공주의 성", sub: "마지막 도전!", pal: 7,
+    pieces: [bar(6,6,1, 0,0,1, 3), bar(6,6,4, 0,0,1, 3), bar(1,0,0, 1,0,0, 2), bar(3,0,0, 1,0,0, 2),
+             [[5,0,0],[6,0,0],[6,1,0]], bar(6,2,0, 0,1,0, 3), [[6,5,0],[6,6,0]]] },
+];
+
+function prepLevel(def) {
+  const pieces = def.pieces.map((cubes, idx) => {
+    const mx = Math.min(...cubes.map(c => c[0])), my = Math.min(...cubes.map(c => c[1])), mz = Math.min(...cubes.map(c => c[2]));
+    const local = cubes.map(c => [c[0]-mx, c[1]-my, c[2]-mz]);
+    const tris = pieceTris(local);
+    const set = new Map(tris.map(t => [key(t[0], t[1]), t[2]]));
+    let i0 = 1e9, i1 = -1e9, k0 = 1e9, k1 = -1e9;
+    for (const [i, k] of tris) { i0 = Math.min(i0, i); i1 = Math.max(i1, i+1); k0 = Math.min(k0, k); k1 = Math.max(k1, k+2); }
+    return { idx, tris, set, bb: { i0, i1, k0, k1 }, sol: [mx - my, mx + my - 2*mz], state: "tray", oi: 0, oj: 0, slot: null };
+  });
+  const target = composite(pieces.map(p => ({ p, oi: p.sol[0], oj: p.sol[1] })));
+  return { def, pieces, target };
+}
+function composite(list) {
+  const m = new Map();
+  for (const { p, oi, oj } of list) for (const [i, k, f] of p.tris) m.set(key(i+oi, k+oj), [i+oi, k+oj, f]);
+  return m;
+}
+function sameShape(a, b) {
+  if (a.size !== b.size || a.size === 0) return false;
+  const lexMin = m => { let best = null; for (const v of m.values()) if (!best || v[0] < best[0] || (v[0] === best[0] && v[1] < best[1])) best = v; return best; };
+  const ma = lexMin(a), mb = lexMin(b);
+  const di = mb[0] - ma[0], dk = mb[1] - ma[1];
+  if (mod2(di + dk) !== 0) return false;
+  for (const [i, k, f] of a.values()) { const o = b.get(key(i+di, k+dk)); if (!o || o[2] !== f) return false; }
+  return true;
+}
+function mapBBox(m) {
+  let i0 = 1e9, i1 = -1e9, k0 = 1e9, k1 = -1e9;
+  for (const [i, k] of m.values()) { i0 = Math.min(i0, i); i1 = Math.max(i1, i+1); k0 = Math.min(k0, k); k1 = Math.max(k1, k+2); }
+  return { i0, i1, k0, k1 };
+}
+
+/* ================= 저장 ================= */
+const SAVE_KEY = "illusionBlocks.v1";
+let save = { stars: {}, best: {}, total: 0 };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stars) save = s; } catch (e) {}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+/* ================= 소리 ================= */
+let actx = null;
+function beep(freq, dur = 0.08, type = "sine", vol = 0.12, when = 0) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime + when, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  pick: () => beep(520, 0.06, "triangle"),
+  drop: () => { beep(330, 0.07, "triangle"); beep(440, 0.06, "triangle", 0.08, 0.04); },
+  back: () => beep(250, 0.08, "sine"),
+  win: () => [523, 659, 784, 1047].forEach((f, n) => beep(f, 0.25, "triangle", 0.12, n * 0.12)),
+  door: () => { beep(200, 0.2, "sawtooth", 0.04); beep(300, 0.25, "sine", 0.08, 0.1); },
+  tada: () => [784, 988, 1175, 1568].forEach((f, n) => beep(f, 0.35, "sine", 0.1, n * 0.08)),
+  hint: () => { beep(880, 0.1); beep(1320, 0.15, "sine", 0.1, 0.08); },
+};
+
+/* ================= 상태 ================= */
+const cv = document.getElementById("cv");
+let ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+let L = null, levelNo = 0;
+let order = [];               // 보드 위 조각 (그리는 순서)
+let drag = null;              // { p, gx, gy, x, y }
+let S = 40, ox = 0, oy = 0;   // 보드 격자
+let ts = 30;                  // 트레이 크기
+let area = {};                // 레이아웃 영역
+let phase = "title";          // title | play | solved | princess | result
+let tStart = 0, hintsUsed = 0, hintShown = false, solveTime = 0;
+let anim = null;              // 승리 연출 데이터
+let flash = 0;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  if (L) layout();
+}
+window.addEventListener("resize", resize);
+
+function layout() {
+  const topH = 70, botH = 84;
+  const usable = H - topH - botH;
+  area.build = { x: 16, y: topH, w: W - 32, h: usable * 0.58 };
+  area.tray = { x: 12, y: topH + usable * 0.6, w: W - 24, h: usable * 0.4 };
+  // 보드 크기
+  const bb = mapBBox(L.target);
+  const cols = bb.i1 - bb.i0, rows = (bb.k1 - bb.k0) / 2;
+  S = Math.min(area.build.w * 0.82 / (cols * R3), area.build.h * 0.8 / rows, 64);
+  S = Math.max(S, 16);
+  const w = S * R3;
+  ox = area.build.x + area.build.w / 2 - ((bb.i0 + bb.i1) / 2) * w;
+  oy = area.build.y + area.build.h / 2 - ((bb.k0 + bb.k1) / 2) * S / 2;
+  layoutTray();
+}
+function layoutTray() {
+  const t = area.tray, pad = 14;
+  const slots = L.slotOrder.map(n => L.pieces[n]);
+  for (let tryS = Math.min(S * 0.8, 46); tryS > 8; tryS *= 0.92) {
+    const w = tryS * R3;
+    let x = t.x + pad, y = t.y + pad, rowH = 0, ok = true;
+    const rows = [[]];
+    for (const p of slots) {
+      const pw = (p.bb.i1 - p.bb.i0) * w, ph = (p.bb.k1 - p.bb.k0) * tryS / 2;
+      if (x + pw > t.x + t.w - pad && rows[rows.length - 1].length) { x = t.x + pad; y += rowH + pad * 1.6; rowH = 0; rows.push([]); }
+      rows[rows.length - 1].push({ p, x, y, pw, ph });
+      x += pw + pad * 2.2; rowH = Math.max(rowH, ph);
+    }
+    if (y + rowH > t.y + t.h - pad) ok = false;
+    if (ok) {
+      ts = tryS;
+      // 각 행 가운데 정렬
+      const totalH = y + rowH - (t.y + pad);
+      const yShift = (t.h - 2 * pad - totalH) / 2;
+      for (const r of rows) {
+        const last = r[r.length - 1];
+        const rowW = last.x + last.pw - (t.x + pad);
+        const xShift = (t.w - 2 * pad - rowW) / 2;
+        const rh = Math.max(...r.map(e => e.ph));
+        for (const e of r) {
+          const cx = e.x + xShift, cy = e.y + yShift + (rh - e.ph) / 2;
+          e.p.slot = { x: cx - e.p.bb.i0 * w, y: cy - e.p.bb.k0 * tryS / 2, bx: cx, by: cy, bw: e.pw, bh: e.ph };
+        }
+      }
+      return;
+    }
+  }
+}
+
+/* ================= 레벨 시작 ================= */
+function seededShuffle(n, seed) {
+  const a = [...Array(n).keys()];
+  let s = seed * 9301 + 49297;
+  for (let i = n - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function startLevel(n) {
+  levelNo = n;
+  L = prepLevel(LEVELS[n]);
+  L.slotOrder = seededShuffle(L.pieces.length, n + 3);
+  order = []; drag = null; anim = null; flash = 0;
+  hintsUsed = 0; hintShown = false;
+  tStart = performance.now();
+  phase = "play";
+  const hb = document.getElementById("btnHint"); hb.className = "pill hidden"; hb.textContent = "💡 힌트";
+  document.getElementById("lvTitle").innerHTML = `${n + 1}. ${LEVELS[n].name}<small>${LEVELS[n].sub}</small>`;
+  hideAll();
+  layout();
+  updateScore();
+}
+function updateScore() { document.getElementById("score").textContent = "⭐ " + save.total; }
+function hintDelay() { return 25 + levelNo * 5; }   // 초
+
+/* ================= 그리기 ================= */
+const lx = (i, s, o) => o + i * s * R3;
+function drawTriMap(tris, getF, x0, y0, s, pal, o = {}) {
+  // tris: iterable of [i,k,f]; getF(i,k) → 이웃의 면 (테두리 계산용)
+  tris = Array.from(tris);
+  ctx.save();
+  if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  const w = s * R3, h = s / 2;
+  const P = ([i, k]) => [x0 + i * w, y0 + k * h];
+  for (const [i, k, f] of tris) {
+    const v = triVerts(i, k).map(P);
+    ctx.beginPath(); ctx.moveTo(v[0][0], v[0][1]); ctx.lineTo(v[1][0], v[1][1]); ctx.lineTo(v[2][0], v[2][1]); ctx.closePath();
+    const c = o.mono ? o.mono[f] : (f === TOP ? pal.top : f === LEFT ? pal.left : pal.right);
+    ctx.fillStyle = c; ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  ctx.strokeStyle = o.line || "#3a2e2a";
+  ctx.lineWidth = o.lw || Math.max(1, s / 30);
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const [i, k, f] of tris) {
+    for (const [ni, nk, a, b, kind] of triEdges(i, k)) {
+      const nf = getF(ni, nk);
+      if (nf === f && isPartner(f, i, k, kind)) continue;
+      const pa = P(a), pb = P(b);
+      ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function drawOutline(p, x0, y0, s, color, dash) {
+  const w = s * R3, h = s / 2;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.5, s / 12); ctx.setLineDash(dash || []); ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const [i, k] of p.tris) for (const [ni, nk, a, b] of triEdges(i, k)) {
+    if (p.set.has(key(ni, nk))) continue;
+    ctx.moveTo(x0 + a[0] * w, y0 + a[1] * h); ctx.lineTo(x0 + b[0] * w, y0 + b[1] * h);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function drawPiece(p, x0, y0, s, pal, alpha) {
+  drawTriMap(p.tris, (i, k) => p.set.get(key(i, k)), x0, y0, s, pal, { alpha });
+}
+function boardMap(extra) {
+  const list = order.map(p => ({ p, oi: p.oi, oj: p.oj }));
+  if (extra) list.push(extra);
+  return composite(list);
+}
+function drawBoard(m, pal) {
+  drawTriMap(m.values(), (i, k) => { const v = m.get(key(i, k)); return v && v[2]; }, ox, oy, S, pal);
+}
+function snapOf(x, y) {
+  const w = S * R3;
+  let oi = Math.round((x - ox) / w);
+  const fj = (y - oy) / (S / 2);
+  let oj = Math.round(fj);
+  if (mod2(oi + oj) !== 0) oj += (fj > oj ? 1 : -1);
+  return [oi, oj];
+}
+
+function render(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // 배경
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#fbfaf7"); g.addColorStop(1, "#f1ede6");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!L || phase === "title") return;
+  const pal = PALETTES[LEVELS[levelNo].pal];
+
+  // 트레이
+  const t = area.tray;
+  ctx.fillStyle = "#ebe6de";
+  roundRect(t.x, t.y, t.w, t.h, 20); ctx.fill();
+  ctx.strokeStyle = "#ddd6cc"; ctx.lineWidth = 2; ctx.stroke();
+
+  // 목표 그림(회색 유령)
+  const ghostMono = { [TOP]: "#e9e5df", [LEFT]: "#d5d0c8", [RIGHT]: "#c0bab1" };
+  const tm = L.target;
+  drawTriMap(tm.values(), (i, k) => { const v = tm.get(key(i, k)); return v && v[2]; }, ox, oy, S, pal,
+    { mono: ghostMono, line: "#b5aea4", lw: Math.max(1, S / 34) });
+
+  // 보드 위 조각
+  let snapPrev = null;
+  if (drag && drag.y < area.tray.y - 6) {
+    const [oi, oj] = snapOf(drag.x - drag.gx, drag.y - drag.gy);
+    snapPrev = { p: drag.p, oi, oj };
+  }
+  const bm = boardMap(snapPrev);
+  if (bm.size) drawBoard(bm, pal);
+
+  // 힌트
+  const elapsed = (now - tStart) / 1000;
+  for (let h = 0; h < hintsUsed && h < L.pieces.length; h++) {
+    const p = L.pieces[h];
+    const pulse = 0.55 + 0.45 * Math.sin(now / 220);
+    ctx.save(); ctx.globalAlpha = pulse;
+    drawOutline(p, ox + p.sol[0] * S * R3, oy + p.sol[1] * S / 2, S, "#ff4f9a", [S / 5, S / 7]);
+    const cx = ox + ((p.bb.i0 + p.bb.i1) / 2 + p.sol[0]) * S * R3, cy = oy + ((p.bb.k0 + p.bb.k1) / 2 + p.sol[1]) * S / 2;
+    badge(cx, cy, String(h + 1));
+    ctx.restore();
+  }
+
+  // 트레이 조각
+  for (const n of L.slotOrder) {
+    const p = L.pieces[n];
+    if (p.state !== "tray" || !p.slot) continue;
+    const hinted = L.pieces.indexOf(p) < hintsUsed;
+    if (hinted) {
+      ctx.save(); ctx.globalAlpha = 0.5 + 0.4 * Math.sin(now / 200);
+      ctx.fillStyle = "#ffd1e6"; roundRect(p.slot.bx - 8, p.slot.by - 8, p.slot.bw + 16, p.slot.bh + 16, 12); ctx.fill();
+      ctx.restore();
+      badge(p.slot.bx + p.slot.bw, p.slot.by, String(L.pieces.indexOf(p) + 1));
+    }
+    drawPiece(p, p.slot.x, p.slot.y, ts, pal);
+  }
+
+  // 끌고 있는 조각 (트레이 쪽일 때만 떠 있음)
+  if (drag && !snapPrev) {
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = 16; ctx.shadowOffsetY = 8;
+    drawPiece(drag.p, drag.x - drag.gx, drag.y - drag.gy, S, pal, 0.95);
+    ctx.restore();
+  }
+
+  // 성공 반짝임
+  if (flash > 0) {
+    ctx.save(); ctx.globalAlpha = flash * 0.6; ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, W, H); ctx.restore();
+    flash = Math.max(0, flash - 0.03);
+  }
+
+  // 힌트 버튼 등장
+  if (phase === "play" && !hintShown && elapsed > hintDelay()) {
+    hintShown = true;
+    const hb = document.getElementById("btnHint"); hb.className = "pill pop";
+    toast("막혔나요? 💡 힌트를 눌러 보세요!");
+  }
+
+  if (anim) drawPrincessScene(now, pal);
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function badge(x, y, txt) {
+  ctx.save(); ctx.globalAlpha = 1;
+  ctx.fillStyle = "#ff4f9a"; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 15px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(txt, x, y + 1); ctx.restore();
+}
+
+/* ================= 입력 (드래그 & 드롭) ================= */
+function pointInPiece(p, px, py, x0, y0, s) {
+  const w = s * R3, u = (px - x0) / w, t = (py - y0) / (s / 2);
+  const i = Math.floor(u), fr = u - i;
+  for (let k = Math.floor(t) - 2; k <= Math.floor(t) + 1; k++) {
+    if (!p.set.has(key(i, k))) continue;
+    if (mod2(i + k) === 0 ? (t >= k + fr && t <= k + 2 - fr) : (t >= k + 1 - fr && t <= k + 1 + fr)) return true;
+  }
+  return false;
+}
+function pickAt(x, y) {
+  for (let n = order.length - 1; n >= 0; n--) {
+    const p = order[n];
+    if (pointInPiece(p, x, y, ox + p.oi * S * R3, oy + p.oj * S / 2, S)) return { p, from: "board" };
+  }
+  for (const p of L.pieces) {
+    if (p.state !== "tray" || !p.slot) continue;
+    const s = p.slot, m = 10;
+    if (x >= s.bx - m && x <= s.bx + s.bw + m && y >= s.by - m && y <= s.by + s.bh + m) return { p, from: "tray" };
+  }
+  return null;
+}
+cv.addEventListener("pointerdown", e => {
+  if (phase !== "play") return;
+  const x = e.clientX, y = e.clientY;
+  const hit = pickAt(x, y);
+  if (!hit) return;
+  const p = hit.p;
+  let gx, gy;
+  if (hit.from === "board") {
+    gx = x - (ox + p.oi * S * R3); gy = y - (oy + p.oj * S / 2);
+    order.splice(order.indexOf(p), 1);
+  } else {
+    // 손가락 위로 조각이 보이게 가운데를 잡음
+    gx = ((p.bb.i0 + p.bb.i1) / 2) * S * R3;
+    gy = ((p.bb.k0 + p.bb.k1) / 2) * S / 2 + (e.pointerType === "touch" ? S * 0.9 : 0);
+  }
+  p.state = "drag";
+  drag = { p, gx, gy, x, y };
+  cv.setPointerCapture(e.pointerId);
+  sfx.pick();
+});
+cv.addEventListener("pointermove", e => { if (drag) { drag.x = e.clientX; drag.y = e.clientY; } });
+function endDrag() {
+  if (!drag) return;
+  const p = drag.p;
+  if (drag.y >= area.tray.y - 6) { p.state = "tray"; sfx.back(); }
+  else {
+    const [oi, oj] = snapOf(drag.x - drag.gx, drag.y - drag.gy);
+    p.oi = oi; p.oj = oj; p.state = "board"; order.push(p); sfx.drop();
+  }
+  drag = null;
+  checkWin();
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+
+function checkWin() {
+  if (phase !== "play") return;
+  if (sameShape(boardMap(), L.target)) {
+    phase = "solved";
+    solveTime = (performance.now() - tStart) / 1000;
+    flash = 1; sfx.win();
+    document.getElementById("btnHint").className = "pill hidden";
+    setTimeout(startPrincess, 900);
+  }
+}
+
+/* ================= 공주 연출 ================= */
+function startPrincess() {
+  const m = boardMap();
+  // 윗면 마름모 찾기: 왼쪽삼각형(i,k)+오른쪽삼각형(i+1,k) 둘 다 윗면
+  const nodes = new Map();
+  for (const [i, k, f] of m.values()) {
+    if (f !== TOP || mod2(i + k) !== 1) continue;
+    const r = m.get(key(i + 1, k));
+    if (r && r[2] === TOP) nodes.set(key(i + 1, k + 1), [i + 1, k + 1]);
+  }
+  const list = [...nodes.values()];
+  // 연결된 덩어리 중 가장 큰 것
+  const comp = new Map(); let best = [];
+  for (const n of list) {
+    const kk = key(n[0], n[1]); if (comp.has(kk)) continue;
+    const cur = [], q = [n]; comp.set(kk, 1);
+    while (q.length) {
+      const a = q.shift(); cur.push(a);
+      for (const [di, dj] of [[1,1],[-1,-1],[1,-1],[-1,1]]) {
+        const nk = key(a[0] + di, a[1] + dj);
+        if (nodes.has(nk) && !comp.has(nk)) { comp.set(nk, 1); q.push(nodes.get(nk)); }
+      }
+    }
+    if (cur.length > best.length) best = cur;
+  }
+  if (!best.length) { const bb = mapBBox(m); best = [[(bb.i0 + bb.i1) / 2, bb.k0 + 1]]; }
+  // 문 = 가장 높은 곳
+  const door = best.reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] > a[0])) ? b : a);
+  // BFS로 문에서 가장 먼 곳 → 출발점, 경로
+  const prev = new Map([[key(door[0], door[1]), null]]), q = [door]; let far = door;
+  while (q.length) {
+    const a = q.shift(); far = a;
+    for (const [di, dj] of [[1,1],[-1,-1],[1,-1],[-1,1]]) {
+      const nk = key(a[0] + di, a[1] + dj);
+      if (nodes.has(nk) && !prev.has(nk)) { prev.set(nk, a); q.push(nodes.get(nk)); }
+    }
+  }
+  const path = []; let c = far;
+  while (c) { path.push(c); c = prev.get(key(c[0], c[1])); }
+  const toPx = n => [ox + n[0] * S * R3, oy + n[1] * S / 2];
+  anim = { t0: performance.now(), path: path.map(toPx), door: toPx(door), confetti: [], tada: false, doorSnd: false };
+  if (anim.path.length === 1) {   // 길이 없으면 옆에서 걸어 들어옴
+    const d = anim.door; anim.path = [[d[0] - S * 2.6, d[1]], d];
+  }
+  phase = "princess";
+}
+const STEP = 0.42;
+function drawPrincessScene(now, pal) {
+  const t = (now - anim.t0) / 1000, A = anim, h = S * 1.15;
+  const walkT = (A.path.length - 1) * STEP;
+  const tAppear = 0.5, tWalkEnd = tAppear + walkT, tOpen = tWalkEnd + 0.6, tIn = tOpen + 0.8, tClose = tIn + 0.35;
+  // 문
+  const open = t < tWalkEnd ? 0 : t < tOpen ? (t - tWalkEnd) / 0.6 : t < tIn ? 1 : Math.max(0, 1 - (t - tIn) / 0.35);
+  if (open > 0 && !A.doorSnd) { A.doorSnd = true; sfx.door(); }
+  drawDoor(A.door[0], A.door[1] - S * 0.12, S, open, Math.min(1, t / 0.4));
+  // 공주 위치
+  let px, py, alpha = 1, scale = 1, dir = 1, moving = false;
+  if (t < tAppear) { [px, py] = A.path[0]; alpha = t / tAppear; }
+  else if (t < tWalkEnd) {
+    const s = (t - tAppear) / STEP, n = Math.min(Math.floor(s), A.path.length - 2), f = s - n;
+    const a = A.path[n], b = A.path[n + 1];
+    px = a[0] + (b[0] - a[0]) * f; py = a[1] + (b[1] - a[1]) * f; dir = b[0] >= a[0] ? 1 : -1; moving = true;
+  } else if (t < tOpen) { [px, py] = A.door; }
+  else if (t < tIn) { const f = (t - tOpen) / 0.8; px = A.door[0]; py = A.door[1] - S * 0.12 * f; scale = 1 - 0.45 * f; alpha = 1 - f; moving = true; }
+  else { alpha = 0; }
+  if (alpha > 0) drawPrincess(px, py, h * scale, moving ? t * 9 : 0, alpha, dir);
+  // 짜잔!
+  if (t > tClose) {
+    if (!A.tada) {
+      A.tada = true; sfx.tada();
+      for (let n = 0; n < 90; n++) A.confetti.push({ x: A.door[0], y: A.door[1] - S, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 3,
+        c: ["#ff7eb6", "#f5b700", "#7395da", "#8fd08a", "#a58cf0"][n % 5], r: Math.random() * 6.28, s: 4 + Math.random() * 5 });
+    }
+    const f = Math.min(1, (t - tClose) / 0.35);
+    ctx.save();
+    ctx.translate(W / 2, area.build.y + area.build.h * 0.2);
+    const sc = f < 1 ? 0.3 + 0.9 * f : 1 + 0.04 * Math.sin(t * 6);
+    ctx.scale(sc, sc);
+    ctx.font = "900 54px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 8; ctx.strokeStyle = "#fff"; ctx.strokeText("짜잔! ✨", 0, 0);
+    ctx.fillStyle = "#ff4f9a"; ctx.fillText("짜잔! ✨", 0, 0);
+    ctx.restore();
+  }
+  for (const c of A.confetti) {
+    c.x += c.vx; c.y += c.vy; c.vy += 0.25; c.vx *= 0.99; c.r += 0.15;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); ctx.restore();
+  }
+  if (t > tClose + 2.0 && phase === "princess") { phase = "result"; showResult(); }
+}
+function drawDoor(x, y, s, open, alpha) {
+  const w = s * 0.55, h = s * 0.95;
+  ctx.save(); ctx.globalAlpha = alpha;
+  const arch = (inset) => {
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 + inset, y);
+    ctx.lineTo(x - w / 2 + inset, y - h + w / 2);
+    ctx.arc(x, y - h + w / 2, w / 2 - inset, Math.PI, 0);
+    ctx.lineTo(x + w / 2 - inset, y); ctx.closePath();
+  };
+  // 문틀
+  arch(-s * 0.07); ctx.fillStyle = "#c9a227"; ctx.fill(); ctx.strokeStyle = "#6b4e16"; ctx.lineWidth = 1.5; ctx.stroke();
+  // 안쪽 빛
+  arch(0);
+  const gl = ctx.createRadialGradient(x, y - h * 0.45, 2, x, y - h * 0.45, h);
+  gl.addColorStop(0, "#fffbe0"); gl.addColorStop(1, "#ffcf4d");
+  ctx.fillStyle = gl; ctx.fill();
+  // 문짝 (왼쪽 경첩에서 열림)
+  if (open < 1) {
+    ctx.save(); arch(0); ctx.clip();
+    const pw = w * (1 - open);
+    ctx.fillStyle = "#8a4b2a"; ctx.fillRect(x - w / 2, y - h - 2, pw, h + 2);
+    ctx.strokeStyle = "#5c2f18"; ctx.lineWidth = 1;
+    for (let n = 1; n < 3; n++) { ctx.beginPath(); ctx.moveTo(x - w / 2 + pw * n / 3, y - h); ctx.lineTo(x - w / 2 + pw * n / 3, y); ctx.stroke(); }
+    ctx.fillStyle = "#f5d76e"; ctx.beginPath(); ctx.arc(x - w / 2 + pw * 0.8, y - h * 0.42, Math.max(1.5, s * 0.04), 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  // 깃발
+  ctx.strokeStyle = "#6b4e16"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y - h - s * 0.05); ctx.lineTo(x, y - h - s * 0.45); ctx.stroke();
+  ctx.fillStyle = "#ff4f9a"; ctx.beginPath(); ctx.moveTo(x, y - h - s * 0.45); ctx.lineTo(x + s * 0.28, y - h - s * 0.36); ctx.lineTo(x, y - h - s * 0.27); ctx.fill();
+  ctx.restore();
+}
+function drawPrincess(x, y, h, ph, alpha, dir) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  const bob = Math.abs(Math.sin(ph)) * h * 0.05;
+  ctx.translate(x, y - bob); ctx.scale(dir, 1);
+  // 그림자
+  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.ellipse(0, bob, h * 0.22, h * 0.06, 0, 0, 7); ctx.fill();
+  // 다리
+  ctx.strokeStyle = "#5a3a2e"; ctx.lineWidth = h * 0.05; ctx.lineCap = "round";
+  const sw = Math.sin(ph) * h * 0.07;
+  ctx.beginPath(); ctx.moveTo(-h * 0.06, -h * 0.15); ctx.lineTo(-h * 0.06 + sw, 0); ctx.moveTo(h * 0.06, -h * 0.15); ctx.lineTo(h * 0.06 - sw, 0); ctx.stroke();
+  // 머리카락(뒤)
+  ctx.fillStyle = "#f7c948";
+  ctx.beginPath(); ctx.ellipse(-h * 0.02, -h * 0.72, h * 0.16, h * 0.2, 0, 0, 7); ctx.fill();
+  // 드레스
+  ctx.fillStyle = "#ff7eb6"; ctx.strokeStyle = "#d94d8f"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-h * 0.1, -h * 0.6); ctx.lineTo(h * 0.1, -h * 0.6); ctx.lineTo(h * 0.27, -h * 0.12);
+  ctx.quadraticCurveTo(0, -h * 0.06, -h * 0.27, -h * 0.12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ffd1e6"; ctx.beginPath(); ctx.moveTo(-h * 0.26, -h * 0.14); ctx.quadraticCurveTo(0, -h * 0.08, h * 0.26, -h * 0.14);
+  ctx.lineTo(h * 0.25, -h * 0.18); ctx.quadraticCurveTo(0, -h * 0.12, -h * 0.25, -h * 0.18); ctx.fill();
+  // 팔
+  ctx.strokeStyle = "#ffd9b8"; ctx.lineWidth = h * 0.045;
+  ctx.beginPath(); ctx.moveTo(h * 0.08, -h * 0.55); ctx.lineTo(h * 0.16, -h * 0.4 + Math.sin(ph) * h * 0.03); ctx.stroke();
+  // 얼굴
+  ctx.fillStyle = "#ffd9b8"; ctx.beginPath(); ctx.arc(0, -h * 0.74, h * 0.13, 0, 7); ctx.fill();
+  ctx.fillStyle = "#f7c948"; ctx.beginPath(); ctx.arc(-h * 0.02, -h * 0.8, h * 0.13, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.fillStyle = "#3a2e2a"; ctx.beginPath(); ctx.arc(h * 0.06, -h * 0.74, h * 0.016, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ff9fb8"; ctx.beginPath(); ctx.arc(h * 0.08, -h * 0.69, h * 0.022, 0, 7); ctx.fill();
+  // 왕관
+  ctx.fillStyle = "#f5b700"; ctx.strokeStyle = "#b07f00"; ctx.lineWidth = 1;
+  ctx.beginPath(); const cy = -h * 0.88;
+  ctx.moveTo(-h * 0.09, cy); ctx.lineTo(-h * 0.1, cy - h * 0.1); ctx.lineTo(-h * 0.045, cy - h * 0.05); ctx.lineTo(0, cy - h * 0.13);
+  ctx.lineTo(h * 0.045, cy - h * 0.05); ctx.lineTo(h * 0.1, cy - h * 0.1); ctx.lineTo(h * 0.09, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/* ================= 결과 / 메뉴 ================= */
+function showResult() {
+  const nP = L.pieces.length, par = 15 + nP * 8;
+  const stars = hintsUsed === 0 && solveTime <= par ? 3 : hintsUsed <= 1 ? 2 : 1;
+  const pts = Math.max(100, 1000 + Math.round(Math.max(0, par - solveTime) * 10) - hintsUsed * 250);
+  const prevBest = save.best[levelNo] || 0;
+  if (pts > prevBest) { save.total += pts - prevBest; save.best[levelNo] = pts; }
+  save.stars[levelNo] = Math.max(save.stars[levelNo] || 0, stars);
+  persist(); updateScore();
+  document.getElementById("resStars").innerHTML = [1, 2, 3].map(n => `<span class="${n <= stars ? "" : "off"}">⭐</span>`).join("");
+  document.getElementById("resText").innerHTML = `점수 <b>+${pts}</b><br>시간 ${Math.round(solveTime)}초 · 힌트 ${hintsUsed}번`;
+  const last = levelNo === LEVELS.length - 1;
+  document.getElementById("resTitle").textContent = last ? "모든 레벨 완료! 👑" : "성공!";
+  document.getElementById("btnNext").style.display = last ? "none" : "";
+  show("ovResult");
+}
+function hideAll() { ["ovTitle", "ovLevels", "ovResult"].forEach(id => document.getElementById(id).classList.add("hidden")); }
+function show(id) { hideAll(); document.getElementById(id).classList.remove("hidden"); }
+function unlocked(n) { return n === 0 || save.stars[n - 1] > 0 || save.stars[n] > 0; }
+function openLevels() {
+  const g = document.getElementById("lvGrid"); g.innerHTML = "";
+  LEVELS.forEach((lv, n) => {
+    const b = document.createElement("button"); const open = unlocked(n); const st = save.stars[n] || 0;
+    b.className = "lvb" + (open ? "" : " locked");
+    b.innerHTML = open ? `${n + 1}<small>${"★".repeat(st)}${"☆".repeat(3 - st)}</small>` : `🔒`;
+    if (open) b.onclick = () => startLevel(n);
+    g.appendChild(b);
+  });
+  show("ovLevels");
+}
+let toastTimer = 0;
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+document.getElementById("btnStart").onclick = () => {
+  let n = 0; while (n < LEVELS.length - 1 && save.stars[n]) n++;
+  startLevel(n);
+};
+document.getElementById("btnTitleLevels").onclick = openLevels;
+document.getElementById("btnLevels").onclick = openLevels;
+document.getElementById("btnCloseLevels").onclick = () => { if (L) hideAll(); else show("ovTitle"); };
+document.getElementById("btnHome").onclick = () => { phase = "title"; show("ovTitle"); };
+document.getElementById("btnRetry").onclick = () => startLevel(levelNo);
+document.getElementById("btnNext").onclick = () => startLevel(Math.min(levelNo + 1, LEVELS.length - 1));
+document.getElementById("btnReset").onclick = () => {
+  if (phase !== "play") return;
+  for (const p of L.pieces) p.state = "tray"; order = []; sfx.back();
+};
+document.getElementById("btnHint").onclick = () => {
+  if (phase !== "play") return;
+  if (hintsUsed < L.pieces.length) hintsUsed++;
+  sfx.hint();
+  const p = L.pieces[hintsUsed - 1];
+  toast(hintsUsed === 1 ? "분홍 점선 자리에 1번 조각을 먼저 놓아요" : `${hintsUsed}번 조각은 ${hintsUsed - 1}번 다음에 놓아요`);
+  document.getElementById("btnHint").textContent = hintsUsed < L.pieces.length ? `💡 힌트 (${hintsUsed}/${L.pieces.length})` : "💡 힌트 끝";
+};
+
+/* ================= 타이틀 그림 ================= */
+function drawTitleArt() {
+  const c = document.getElementById("titleArt"), x = c.getContext("2d");
+  const keep = ctx; // drawTriMap 이 전역 ctx 사용
+  const pr = prepLevel(LEVELS[4]);
+  const bb = mapBBox(pr.target), s = 40;
+  const x0 = 220 - ((bb.i0 + bb.i1) / 2) * s * R3, y0 = 175 - ((bb.k0 + bb.k1) / 2) * s / 2;
+  ctxRef(x);
+  drawTriMap(pr.target.values(), (i, k) => { const v = pr.target.get(key(i, k)); return v && v[2]; }, x0, y0, s, PALETTES[4], { lw: 1.6 });
+  // 꼭대기에 문과 공주
+  drawDoor(x0 + 0 * s * R3, y0 - 1 * s / 2 - s * 0.12, s, 0.35, 1);
+  drawPrincess(x0 + 2 * s * R3, y0 + 1 * s / 2, s * 1.15, 0.6, 1, -1);
+  ctxRef(keep);
+}
+function ctxRef(c) { ctx = c; }
+
+/* ================= 테스트용 ================= */
+window.__game = {
+  start: startLevel,
+  solve() { // 정답 배치
+    order = [];
+    for (const p of L.pieces) { p.oi = p.sol[0]; p.oj = p.sol[1]; p.state = "board"; order.push(p); }
+    checkWin();
+  },
+  state: () => ({ phase, levelNo, onBoard: order.length }),
+  unlockAll() { LEVELS.forEach((_, n) => save.stars[n] = save.stars[n] || 0); for (let n = 0; n < LEVELS.length; n++) save.stars[n] = save.stars[n] || 1; persist(); },
+  geom: () => ({ S, ox, oy, ts, slots: L.pieces.map(p => p.slot), sols: L.pieces.map(p => p.sol), bbs: L.pieces.map(p => p.bb) }),
+};
+
+/* ================= 루프 ================= */
+function loop(now) { ctx.setTransform(1, 0, 0, 1, 0, 0); render(now); requestAnimationFrame(loop); }
+resize();
+drawTitleArt();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
