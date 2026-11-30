@@ -195,6 +195,14 @@ div:has(> .side) > div:first-child{min-width:560px}
       <div><b>화면 맞춤</b><div style="font-size:12.5px;color:var(--sub);line-height:1.6;margin-top:2px">
         창이 좁거나 배율(125·150%)이 다른 모니터로 옮겨도 열이 깨지지 않게, 화면 전체를 창 너비에 맞춰 줄입니다.</div></div>
     </div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line-l)"><b>저장 폴더</b>
+      <div style="font-size:12.5px;color:var(--sub);line-height:1.6;margin-top:2px">프로젝트(입력 · 출력 · 코멘트 · 규칙)를 두는 곳. 프로그램과 따로 두면 업데이트할 때 더 안전합니다.</div>
+      <div class="mono" id="homep" style="font-size:12px;margin:6px 0;word-break:break-all"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm line" id="homeopen">📂 열기</button></div>
+      <input type="text" id="homenew" placeholder="새 경로 (예: D:\계장설계\projects)" style="width:100%;margin-top:8px">
+      <div style="font-size:12.5px;margin-top:6px"><label><input type="radio" name="homemv" value="1" checked> 지금 프로젝트를 새 곳으로 옮기기</label><br>
+        <label><input type="radio" name="homemv" value="0"> 그대로 두고 새 곳만 쓰기</label></div>
+      <button class="btn sm" id="homeset" style="margin-top:6px">저장 폴더 바꾸기</button></div>
     <div id="setmore"></div>
     <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line-l);display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:12px;color:var(--sub)">창을 닫아도 프로그램이 종료됩니다</span><button class="btn sm line" id="quitbtn">프로그램 종료</button></div>
@@ -303,6 +311,18 @@ function navState() {
     b.style.display = rs && rs.grade ? "" : "none"; if (rs && rs.grade) { b.textContent = `${rs.grade} ${Math.round(rs.total)}%`; b.title = "레퍼런스 채점 (STEP 2 아래 카드)";
       b.style.background = {A:"#d9f2e3",B:"#e3eefa",C:"#fff3cd",D:"#fde2e1"}[rs.grade]; } }
 }
+
+/* v13.16 📂 폴더 열기 - 화면마다 그 단계 파일이 있는 폴더 */
+const FOLDER = {projects:["home","프로젝트 폴더 전체"], extract:["input","입력 폴더"], concept:["project","프로젝트 폴더"], review:["project","프로젝트 폴더"],
+  output:["latest","출력 폴더 (최신)"], cable:["latest","출력 폴더 (최신)"], jb:["latest","출력 폴더 (최신)"], tray:["latest","출력 폴더 (최신)"],
+  support:["latest","출력 폴더 (최신)"], twin:["twin","3D인계 폴더"], simple:["latest","출력 폴더 (최신)"]};
+async function openFolder(where) { try { const r = await post("open", {project:S.project, where});
+  toast(r.opened ? `폴더를 열었습니다: ${r.path}` : `폴더 위치: ${r.path}`); } catch(e) { toast(e.message, true); } }
+function addFolderBtn() { const h = document.querySelector("#main .head"); if (!h || h.querySelector(".fbtn")) return;
+  const f = FOLDER[S.screen]; if (!f || (f[0] !== "home" && !S.project)) return;
+  const b = document.createElement("button"); b.className = "btn sm line fbtn"; b.textContent = "📂 " + f[1]; b.style.cssText = "margin-left:auto;align-self:flex-start;white-space:nowrap";
+  b.onclick = () => openFolder(f[0]); h.appendChild(b); }
+new MutationObserver(addFolderBtn).observe(document.getElementById("main"), {childList:true});
 
 async function loadState() { if (S.project) S.state = await api(P("")); navState(); }
 
@@ -430,7 +450,7 @@ async function renderLoop(data) {
         <div style="display:flex;gap:8px"><button class="btn" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`;
   else card = `<p><b>${N}판으로 완성</b>했습니다 (${esc(fin.at)}). 제출 묶음 = 최종 3D HTML + 7종 + Base 요약 + 3D 검토 기록 + 공통 프로토콜.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/${P("loop/final")}">제출 zip 받기</a><a class="btn line" target="_blank" href="${V3(N,"ai3d")}">최종 3D 보기</a><a class="btn line" target="_blank" href="/api/${P("loop/reviewlog")}">3D 검토 기록 보기</a></div>
-      <p class="def" style="margin-top:8px">폴더: projects\\${esc(S.project)}\\${esc(fin.dir)} · 더 고치려면 <a id="wzreopen" style="cursor:pointer;color:var(--blue)">완성 풀고 3단계로</a></p>`;
+      <p class="def" style="margin-top:8px"><a id="wzfold" style="cursor:pointer;color:var(--blue)">📂 제출 폴더 열기</a> (${esc(fin.dir)}) · 더 고치려면 <a id="wzreopen" style="cursor:pointer;color:var(--blue)">완성 풀고 3단계로</a></p>`;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 만들기 ${last?`<span class="chip b">${N}판</span>`:""}</h2>
       <a target="_blank" href="/api/${P("loop/reviewlog")}" class="def">3D 검토 기록</a></div>
     ${bar}<div style="background:#fff;border:1px solid var(--line-l);border-radius:10px;padding:14px">${card}</div>
@@ -470,6 +490,7 @@ async function renderLoop(data) {
     if (curOpen.length && !confirm(`반영하지 않은 코멘트 ${curOpen.length}개가 있습니다. 그대로 두고 ${N}판으로 완성할까요?`)) return;
     const bt = $("#wzfin"); bt.disabled = true; bt.textContent = "묶는 중…";
     try { renderLoop(await post(P("loop/finalize"), {round:N})); toast(`${N}판으로 완성했습니다 - 제출 zip을 받으세요`); } catch(e) { toast(e.message, true); bt.disabled = false; } };
+  if ($("#wzfold")) $("#wzfold").onclick = () => openFolder("issued");
   if ($("#wzreopen")) $("#wzreopen").onclick = () => wz("loop/reviewed", {round:N, value:true, unfinal:true});
   const send = async body => { try { renderLoop(await post(P("loop/comment"), body)); } catch(e) { toast(e.message, true); } };
   $("#lpmk").onclick = () => loopMake();
@@ -581,7 +602,14 @@ $("#fittog").onclick = async () => { Object.assign(APP, await post("app_settings
 $("#quitbtn").onclick = async () => { if (!confirm("프로그램을 종료할까요? (작업 결과는 모두 저장되어 있습니다)")) return;
   try { await post("shutdown"); } catch(e) {} document.body.innerHTML = `<div style="padding:80px;text-align:center;font-size:18px">프로그램을 종료했습니다. 이 창을 닫아 주세요.</div>`; setTimeout(() => window.close(), 400); };
 setInterval(() => fetch("/api/ping").catch(() => {}), 60000); fetch("/api/ping").catch(() => {});
-$("#setbtn").onclick = () => { $("#setdlg").style.display = "flex"; setTog(); };
+$("#setbtn").onclick = () => { $("#setdlg").style.display = "flex"; setTog();
+  api("home").then(h => { $("#homep").textContent = h.home + (h.env ? " (환경 변수로 고정)" : ""); }).catch(()=>{}); };
+$("#homeopen").onclick = () => openFolder("home");
+$("#homeset").onclick = async () => { const path = $("#homenew").value.trim(); if (!path) return toast("새 경로를 넣으세요", true);
+  const mv = document.querySelector("input[name=homemv]:checked").value === "1";
+  if (!confirm(mv ? `프로젝트를 모두 '${path}'로 옮기고 거기를 저장 폴더로 씁니다. 진행할까요?` : `'${path}'를 새 저장 폴더로 씁니다 (지금 프로젝트는 그대로 남음). 진행할까요?`)) return;
+  try { const r = await post("home", {path, move: mv}); $("#homep").textContent = r.home; $("#homenew").value = "";
+    toast(`저장 폴더: ${r.home}${mv ? ` · ${r.moved}개 옮김` : ""}`); S.project = null; go("projects"); } catch(e) { toast(e.message, true); } };
 $("#setclose").onclick = () => $("#setdlg").style.display = "none";
 $("#setdlg").onclick = e => { if (e.target.id === "setdlg") $("#setdlg").style.display = "none"; };
 $("#simpletog").onclick = async () => {
@@ -686,7 +714,7 @@ async function renderProjects(m) {
       ${d.projects.length ? `<table><tr><th>이름</th><th>생성</th><th>P&amp;ID</th><th>추출</th><th></th></tr>
       ${d.projects.map(p => `<tr class="click" data-n="${esc(p.name)}"><td><b>${esc(p.name)}</b></td><td>${esc(p.created||"")}</td>
         <td class="mono">${esc(p.files.pdf||"-")}</td><td>${p.extracted?`<span class="chip g">${esc(p.extracted)}</span>`:`<span class="chip">대기</span>`}</td>
-        <td style="text-align:right;white-space:nowrap"><span class="btn sm line">열기</span> <button class="btn sm line" data-del="${esc(p.name)}" title="프로젝트 지우기 (휴지통으로)" style="color:var(--red)">지우기</button></td></tr>`).join("")}</table>`
+        <td style="text-align:right;white-space:nowrap">${p.loose?`<button class="btn sm line" data-tidy="${esc(p.name)}" title="output 바로 아래 옛 파일을 output\\HISTORY\\v13.2이전으로 옮김 (지우지 않음)">옛 출력 ${p.loose}개 정리</button> `:""}<span class="btn sm line">열기</span> <button class="btn sm line" data-del="${esc(p.name)}" title="프로젝트 지우기 (휴지통으로)" style="color:var(--red)">지우기</button></td></tr>`).join("")}</table>`
       : `<div class="empty">아직 프로젝트가 없습니다. 오른쪽에서 새로 만드세요.</div>`}
       ${(d.trash||[]).length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px">휴지통 ${d.trash.length} <span class="def">(지운 프로젝트 - 폴더 projects\\_휴지통)</span></summary>
         <table class="mini">${d.trash.map(x=>`<tr><td>${esc(x.name)}</td><td style="font-size:12px">${esc(x.at)} 지움</td><td style="text-align:right"><button class="btn sm line" data-rs="${esc(x.dir)}">되살리기</button></td></tr>`).join("")}</table>
@@ -721,6 +749,8 @@ async function renderProjects(m) {
     const c = prompt(`'${n}' 프로젝트를 지웁니다.\n(휴지통으로 옮겨지고, 아래 '휴지통'에서 되살릴 수 있습니다)\n\n확인하려면 프로젝트 이름을 그대로 입력하세요:`);
     if (c === null) return; if (c.trim() !== n) return toast("이름이 달라서 지우지 않았습니다", true);
     try { await post("projects", {delete:n, confirm:c.trim()}); if (S.project === n) S.project = null; toast(`'${n}'을 휴지통으로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
+  m.querySelectorAll("[data-tidy]").forEach(b => b.onclick = async ev => { ev.stopPropagation(); const n = b.dataset.tidy;
+    try { const r = await post(`p/${encodeURIComponent(n)}/tidy`, {}); toast(`옛 출력 ${r.moved}개를 ${r.to}로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
   m.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
     try { const r = await post("projects", {restore:b.dataset.rs}); toast(`'${r.name}'을 되살렸습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
   m.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => { S.project = tr.dataset.n; S.summary=null; S.concept=null; S.review=null; S.impact=null; S.warmed=false; S.sel=null; go("extract"); });
