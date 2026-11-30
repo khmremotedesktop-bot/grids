@@ -113,7 +113,7 @@ def comment_update(pdir: Path, b: dict) -> dict:
              "target": (a.get("target") or "").strip(), "kind": a.get("kind") or "PROMPT",
              "rule_text": (a.get("rule_text") or a["text"]).strip(), "scope": a.get("scope") or "프로젝트",
              "status": "OPEN", "rule_id": None, "by": (a.get("by") or "").strip()}
-        for k in ("src", "image", "file"):                       # v13.10 capture comments: picture in review/comments/
+        for k in ("src", "image", "file", "view"):                       # v13.10 capture comments: picture in review/comments/
             if a.get(k):
                 c[k] = a[k]
         d["comments"].append(c)
@@ -734,7 +734,7 @@ DATA_NAME = "inst_data.js"           # 그릴 데이터 (window.PIDIO_INST) - �
 START_NAME = "시작하세요.md"
 KIT_START = "<!--pidio:start-->"
 KIT_END = "<!--pidio:end-->"
-HOOK = ("/*pidio-hook*/ if (window.PIDIO_LAYER) window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, "
+HOOK = ("/*pidio-hook*/ if (window.PIDIO_LAYER) window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, camera, controls, "
         "popup, esc, focusOn, tween, hidePopup, requestShadow, getShowPopup: () => showPopup, setShowPopup: f => { showPopup = f; }, "
         "getApplyAppearance: () => applyAppearance, setApplyAppearance: f => { applyAppearance = f; } });")
 LAYER_IDS = ("inst_tray", "inst_cable", "inst_jb", "inst_support")
@@ -746,14 +746,17 @@ def layer_js() -> str:
     s = INJECT.strip("\n")
     s = s.replace("{\n  const INST = __INST__;",
                   "window.PIDIO_LAYER = function (S) {\n"
-                  "  const { THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, popup, esc, focusOn, tween, hidePopup, requestShadow } = S;\n"
+                  "  const { THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, camera, controls, popup, esc, focusOn, tween, hidePopup, requestShadow } = S;\n"
                   "  const INST = window.PIDIO_INST;", 1)
     s = s.replace("const _aa = applyAppearance; applyAppearance = function () { _aa(); syncClip(); };",
                   "const _aa = S.getApplyAppearance(); S.setApplyAppearance(function () { _aa(); syncClip(); });", 1)
     s = s.replace("focusOn(V(h.p), 28); showPopup('inst',", "focusOn(V(h.p), 28); S.getShowPopup()('inst',", 1)
     s = s.replace("const _showPopup = showPopup;\n  showPopup = function (kind, d) {", "const _showPopup = S.getShowPopup();\n  S.setShowPopup(function (kind, d) {", 1)
-    s = s.replace("popup.querySelector('.close').addEventListener('click', hidePopup);\n  };\n  console.log",
-                  "popup.querySelector('.close').addEventListener('click', hidePopup);\n  });\n  console.log", 1)
+    s = s.replace("popup.querySelector('.close').addEventListener('click', hidePopup);\n  };\n  // v13.15 view",
+                  "popup.querySelector('.close').addEventListener('click', hidePopup);\n  });\n  // v13.15 view", 1)
+    for must in ("S.setShowPopup(function", "});\n  // v13.15 view", "S.setApplyAppearance(", "S.getShowPopup()('inst'", "window.PIDIO_INST"):
+        if must not in s:
+            raise RuntimeError(f"inst_layer.js 변환 실패: {must!r} (twin.INJECT가 바뀜)")
     assert s.rstrip().endswith("}"), "INJECT end"
     s = s.rstrip()[:-1] + "};\n"
     head = ("/* pid_io 계장 그리기 코드 (inst_layer.js) - 작업본.html이 마지막 한 줄(pidio-hook)로 이 함수를 부릅니다.\n"

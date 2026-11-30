@@ -705,6 +705,10 @@ INJECT = r"""
     }
     popup.classList.add('show'); popup.querySelector('.close').addEventListener('click', hidePopup);
   };
+  // v13.15 view for capture comments: where the camera was, and fly back there
+  window.__PIDIO_VIEW = (typeof camera !== 'undefined' && typeof controls !== 'undefined') ? {
+    get: () => ({ p: camera.position.toArray().map(n => +n.toFixed(2)), t: controls.target.toArray().map(n => +n.toFixed(2)) }),
+    go: v => tween(new THREE.Vector3(...v.p), new THREE.Vector3(...v.t)) } : null;
   console.log('[pid_io] INST layer', INST.counts);
 }
 """
