@@ -1637,8 +1637,19 @@ def loop_make(name: str, seven_only: bool = False):
 
 
 def loop_finalize(name: str, n: int):
-    """완성: the company AI 3D of round n + 7종 + Base 요약 + 3D 검토 기록 + 공통 프로토콜 -> output/ISSUED/3D제출_<n>판_<date>/ + zip."""
+    """완성 (v13.19, 회사 가이드 Rev.6 '1. 공통 파일명 및 구조' 그대로):
+    output/ISSUED/3D제출_<n>판_<date>/T1-CI_scopeRevNN_ruleRevNN/
+        00~06 (7종)
+        model/     SUPPLEMENTED_MODEL = 회사 AI(코파일럿)가 그린 n판 최종 3D (06에 적힌 이름 그대로, 해시 · 크기 다시 적음)
+                   STRUCTURED_MODEL_DATA = pid_io 계장 객체 DELTA (코파일럿은 inst_data.js를 그대로 그리므로 같은 객체)
+        evidence/  실행 기록 · 보정 이력 · 자동 점검 · 공통 프로토콜 + BASE_SUMMARY · PLOT_MARKUP · 3D 검토기록 · 프롬프트 ·
+                   pid_io 참고 모델(우리 그림) · 올릴 때 점검 결과
+        checkpoint_T1-CI_*.json
+    + 같은 구조의 zip, 그리고 tests/check_handoff.py 형식 검사 결과."""
+    import hashlib
+    import io as _io
     import zipfile
+    from contextlib import redirect_stdout
     from .. import loop3d as LP
     d = pdir(name)
     rs = LP.rounds(d)
@@ -1649,25 +1660,73 @@ def loop_finalize(name: str, n: int):
         raise ValueError(f"{n}판에 회사 AI 3D가 없습니다 - 먼저 올리세요")
     pk = _loop_pkg(name, rd)
     od = d / "output" / "ISSUED" / f"3D제출_{n}판_{time.strftime('%Y%m%d_%H%M')}"
-    od.mkdir(parents=True, exist_ok=True)
-    final3d = f"{name}_3D_최종_{n}판.html"
-    shutil.copy2(pk / "model" / rd["ai3d"], od / final3d)
-    for f in LP.FINAL_FILES:
+    out = od / pk.name                                     # T1-CI_scopeRevNN_ruleRevNN
+    (out / "model").mkdir(parents=True, exist_ok=True)
+    for f in SEVEN[:-1]:
+        shutil.copy2(pk / f, out / f)
+    for f in pk.glob("checkpoint_*.json"):
+        shutil.copy2(f, out / f.name)
+    shutil.copytree(pk / "evidence", out / "evidence", dirs_exist_ok=True)
+    ev = out / "evidence"
+    for f in ("BASE_SUMMARY.md", "PLOT_MARKUP.png", LP.PROMPT_NAME):
         if (pk / f).exists():
-            shutil.copy2(pk / f, od / f)
-    for f in ("COMMON_PROTOCOL.md", "COMMON_PROTOCOL.json"):
-        if (pk / "evidence" / f).exists():
-            shutil.copy2(pk / "evidence" / f, od / f)
+            shutil.copy2(pk / f, ev / f)
+    (ev / "3D_검토기록.html").write_text(LP.review_log_html(name, rs, LP.load_rules(d)["comments"], d, n), encoding="utf-8")
+    h6 = json.loads((pk / "06_model_handoff.json").read_text(encoding="utf-8"))
+    m0 = json.loads((pk / "00_manifest.json").read_text(encoding="utf-8"))
+    final = pk / "model" / rd["ai3d"]
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    # 가이드 '06 artifacts': model/<PROFILE>_Seed03_R<model_rev>.html + .json, 파일명을 장식하거나 임의 수정하지 않음
+    mname = f"model/{LP.PROFILE}_Seed03_R{m0['model_rev']}.html"
+    arts = []
+    for a in h6.get("artifacts") or []:
+        p_ = a["path"]
+        if p_.endswith("_AI.html"):                        # the AI file itself: goes in below under the standard name
+            continue
+        if p_.endswith(".html") and (pk / p_).exists():    # pid_io's own drawing: evidence, not the model
+            shutil.copy2(pk / p_, ev / f"pid_io_참고모델_{Path(p_).name}")
+            continue
+        if (pk / p_).exists():
+            shutil.copy2(pk / p_, out / p_)
+            arts.append({k: v for k, v in a.items() if k != "note"} | ({"note": a["note"]} if a.get("note") else {}))
+    shutil.copy2(final, out / mname)
+    arts.insert(0, {"path": mname, "kind": "SUPPLEMENTED_MODEL", "note": f"회사 AI(Copilot) {n}판 최종 3D (올린 파일 {rd['ai3d']})"})
+    for a in arts:
+        a["sha256"], a["size_bytes"] = sha(out / a["path"]), (out / a["path"]).stat().st_size
+    h6["artifacts"] = arts
+    chk = rd.get("check") or []
+    (ev / "final_model_upload_checks.json").write_text(json.dumps({"round": n, "file": rd["ai3d"], "checks": chk}, ensure_ascii=False, indent=1),
+                                                       encoding="utf-8")
+    h6["rationale"] = (h6.get("rationale", "") + f" SUPPLEMENTED_MODEL = 회사 AI(Copilot)가 pid_io 계장 데이터(inst_data.js)와 그리기 코드(inst_layer.js)로 "
+                       f"기준 Seed 위에 그린 {n}판 최종 3D (원본 파일 {rd['ai3d']}). STRUCTURED_MODEL_DATA는 같은 계장 객체의 DELTA. "
+                       f"pid_io가 그린 참고 모델은 evidence/pid_io_참고모델_*.html.")
+    ok_txt = ", ".join(("✓ " if c.get("ok") else "✗ ") + str(c.get("what", "")) for c in chk) or "올릴 때 점검 기록 없음"
+    for c in h6.get("checks") or []:
+        c["evidence"] = (c.get("evidence") or "") + f" · 최종 3D({n}판) 올릴 때 점검: {ok_txt} (evidence/final_model_upload_checks.json)"
+    (out / "06_model_handoff.json").write_text(json.dumps(h6, ensure_ascii=False, indent=1), encoding="utf-8")
+    import importlib.util as _iu                            # 형식 검사 (가이드 Developer_Validation과 같은 항목의 우리 검사기)
+    buf, fails = _io.StringIO(), None
+    try:
+        spec = _iu.spec_from_file_location("check_handoff", Path(__file__).resolve().parents[2] / "tests" / "check_handoff.py")
+        ch = _iu.module_from_spec(spec)
+        spec.loader.exec_module(ch)
+        with redirect_stdout(buf):
+            ch.main(out)
+        fails = list(ch.F)
+    except SystemExit:
+        pass
+    except Exception as e:                                 # noqa: BLE001 - the package still goes out
+        fails = [f"검사 실행 실패: {e}"]
     for x in rs:
         x.pop("final", None)
-    rel = od.relative_to(d)
-    rd["final"] = {"at": time.strftime("%Y-%m-%d %H:%M"), "dir": str(rel), "html": final3d}
-    (od / "3D_검토기록.html").write_text(LP.review_log_html(name, rs, LP.load_rules(d)["comments"], d, n), encoding="utf-8")
+    rd["final"] = {"at": time.strftime("%Y-%m-%d %H:%M"), "dir": str(od.relative_to(d)), "package": out.name,
+                   "html": f"{out.name}/" + next(a["path"] for a in h6["artifacts"] if a["kind"] == "SUPPLEMENTED_MODEL"),
+                   "check_fail": fails, "check_text": buf.getvalue()[-2000:]}
     z = od / f"{name}_3D제출_{n}판.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
-        for f in sorted(od.iterdir()):
-            if f.is_file() and f.suffix != ".zip":
-                zf.write(f, f.name)
+        for f in sorted(out.rglob("*")):
+            if f.is_file():
+                zf.write(f, str(f.relative_to(od)))
     rd["final"]["zip"] = str(z.relative_to(d))
     LP.save_rounds(d, rs)
     return loop_view(name)
