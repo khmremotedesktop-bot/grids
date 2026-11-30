@@ -932,8 +932,18 @@ def attach_mode(seed: str) -> str:
     return "정밀" if ok else "기본"
 
 
-def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀", layer_from: int | None = None) -> str:
+def common_drawing_rules(common: dict | None, rules: list) -> list:
+    """v13.19: '항상' rules learned from 3D comments (any project) = common protocol rules with src comment / lesson.
+    The ones that came from this project's own comments are already in the project list - not twice."""
+    own = {r.get("common_id") for r in rules if r.get("common_id")}
+    return [(r["id"], r.get("title") or "", _rule_text(common, r["id"]) or "") for r in (common or {}).get("rules", [])
+            if r.get("src") in ("comment", "lesson") and r["id"] not in own and r.get("status") != "RETIRED"]
+
+
+def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀", layer_from: int | None = None,
+             common: dict | None = None) -> str:
     act = [r for r in rules if r.get("status") == "APPLIED" and r.get("kind") == "PROMPT" and r.get("rule_id")]
+    com = common_drawing_rules(common, rules)
     L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", ""]
     if layer_from is not None:
         L += [f"> **이번 `{LAYER_NAME}`은 {layer_from}판에서 받아 들인 코드(지난 답안)입니다.** 이미 반영된 규칙은 그대로 두고, "
@@ -949,7 +959,7 @@ def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정�
          "## 할 일 (대화도 이 순서로 3번)",
          f"1. `{WORK_NAME}`을 브라우저로 엽니다. 왼쪽 레이어 목록에 **계장 4개**(트레이 / 트렌치 · 케이블 · JB · 서포트)가 있고, "
          "카메라를 멀리 빼도 **트레이 줄이 보이는지** 확인합니다. 안 보이거나 오류가 있으면 `" + LAYER_NAME + "`만 고쳐서 보이게 합니다.",
-         "2. 아래 **이번 판 규칙**을 `" + LAYER_NAME + "`에 반영합니다." + ("" if act else " (이번 판은 규칙 없음 - 1과 3만)"),
+         "2. 아래 **이번 판 규칙**과 **공통 규칙**을 `" + LAYER_NAME + "`에 반영합니다." + ("" if (act or com) else " (이번 판은 규칙 없음 - 1과 3만)"),
          "3. 보고: 규칙 번호별로 고친 곳, 브라우저 콘솔의 `[pid_io] INST layer` 개수, 이상했던 곳.", "",
          "## 지킬 것",
          f"- 레이어는 `inst_tray` · `inst_cable` · `inst_jb` · `inst_support` 4개만. 계기·CCR·중심선 같은 레이어를 만들지 않습니다.",
@@ -962,8 +972,13 @@ def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정�
             new = " **(새)**" if (layer_from is not None and (r.get("round_applied") or 0) > layer_from) else ""
             L.append(f"- **규칙 {int(r['rule_id'][3:])}**{new}{' (대상 ' + r['target'] + ')' if r.get('target') else ''}: {r.get('computer_text') or r['rule_text']}"
                      + (f" — ⚠ {nk}판에서 안 지켜졌습니다. 반드시 지키세요." if nk is not None else ""))
-    else:
+    elif not com:
         L.append("- 없음")
+    if com:                                              # v13.19: 다른 프로젝트에서 쌓인 '항상' 규칙도 0판부터
+        L += ["", f"## 공통 규칙 (회사 공통 프로토콜 v{(common or {}).get('version')} · 다른 프로젝트 3D 코멘트에서 쌓인 '항상' 규칙)",
+              "이 프로젝트에서도 똑같이 지킵니다. 태그 · 번호 대신 일반 표현이라 이 프로젝트 객체에 맞춰 적용하세요."]
+        for rid, title, txt in com:
+            L.append(f"- **공통 {rid}** {title}: {txt}")
     L += ["", "## 끝나면 (사람이 함)", f"`{WORK_NAME}`과 `{LAYER_NAME}` 두 파일을 pid_io 앱 2단계 점선 상자에 **같이** 끌어다 놓습니다. 앱이 하나의 HTML로 합치고 점검합니다."]
     return "\n".join(L) + "\n"
 
@@ -972,7 +987,7 @@ ACCEPTED_LAYER = "accepted_" + LAYER_NAME      # v13.19: the inst_layer.js the p
 
 
 def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str,
-             layer_code: str | None = None, layer_from: int | None = None) -> Path:
+             layer_code: str | None = None, layer_from: int | None = None, common: dict | None = None) -> Path:
     """layer_code = the previous 판's accepted inst_layer.js (지난 답안) - the new 판 starts from it, not from a blank page."""
     kd = Path(pkg) / KIT_DIR
     kd.mkdir(exist_ok=True)
@@ -981,7 +996,7 @@ def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, projec
     (kd / LAYER_NAME).write_text(layer_code or layer_js(), encoding="utf-8")
     (kd / DATA_NAME).write_text(data_js(inst), encoding="utf-8")
     (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"], attach_mode(seed_txt),
-                                          layer_from if layer_code else None), encoding="utf-8")
+                                          layer_from if layer_code else None, common), encoding="utf-8")
     z = Path(pkg) / f"{PROFILE}_R{n}_코파일럿.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in (START_NAME, WORK_NAME, LAYER_NAME, DATA_NAME):
