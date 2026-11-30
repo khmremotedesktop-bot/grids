@@ -740,5 +740,7 @@ def write(path: Path, project: str, rows, concept, s, res, tr, sp, idx_map, sens
     _sheet(wb, "Tray_Chain", ["구간", "트렌치 줄", "종류", "트레이", "m", "케이블 수", "케이블 종류", "서포트", "조인트", "케이블"],
            ch, [14, 12, 6, 30, 6, 8, 24, 40, 6, 80])
     path.parent.mkdir(parents=True, exist_ok=True)
+    from .xlsxsafe import text_only
+    text_only(wb)
     wb.save(path)
     return {"ng": ng, "warn": warn, "checks": len(au)}

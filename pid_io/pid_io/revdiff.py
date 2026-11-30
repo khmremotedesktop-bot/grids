@@ -221,5 +221,7 @@ def write_xlsx(path: Path, cmp: dict):
     _sheet(wb, "2_변경목록", ["구분", "번호", "변화", "이전", "이후", "Δ (m)", "원인"], cmp["changes"], [8, 22, 7, 34, 34, 8, 90], wrap=(7,))
     _sheet(wb, "3_서포트", ["형식", "이전", "이후", "Δ"], cmp["supports"], [10, 10, 10, 10])
     path.parent.mkdir(parents=True, exist_ok=True)
+    from .xlsxsafe import text_only
+    text_only(wb)
     wb.save(path)
     return path

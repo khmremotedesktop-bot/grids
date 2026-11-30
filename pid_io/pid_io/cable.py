@@ -837,5 +837,7 @@ def write_xlsx(res: dict, s: dict, out: Path, project: str = "", tray: dict | No
     if sup is not None:
         SP.write_sheets(wb, sup, s["values"], sheet)
     out.parent.mkdir(parents=True, exist_ok=True)
+    from .xlsxsafe import text_only
+    text_only(wb)
     wb.save(out)
     return out

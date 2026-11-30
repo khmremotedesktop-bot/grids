@@ -901,8 +901,9 @@ async function renderExtract(m) {
   <div class="grid g3" style="margin-top:16px">
     ${fileCard("plot","PLOT PLAN","벡터 PDF (선택). 올리면 STEP 6~9에서 도면 좌표로 JB·경로·트레이·서포트를 잡습니다. 추출과 상관없이 언제 올려도 됩니다",false)}
     ${fileCard("plotref","축척 참고 PLOT (선택)","축척 표기가 없는 확대본이면, 축척(1:N)이 적힌 이전 PLOT PLAN을 올리면 같은 장비 크기로 축척을 맞춥니다",false)}
-    <div class="panel" style="margin:0;font-size:12.5px;color:var(--sub);line-height:1.6"><b style="color:var(--ink)">PLOT PLAN</b><br>여기서 올려도 되고 STEP 6 'PLOT PLAN 초안' 탭에서 올려도 같습니다. 새 PLOT을 올리면 이전 PLOT에서 고친 위치(JB 이동·경로·트레이 크기)는 지워지고 새로 계산합니다.</div>
+    ${fileCard("model3d","배관 3D 모델 (선택)","배관팀 3D (Three.js .html). 있으면 랙·장비를 3D에서 읽고 STEP 10에서 계장을 입힙니다. STEP 10에서 올려도 같습니다",false)}
   </div>
+  <div style="font-size:12.5px;color:var(--sub);line-height:1.6;margin-top:8px">PLOT PLAN과 배관 3D는 <b>여기(STEP 2)</b>에서 올립니다 (3D는 STEP 10에서도 가능). 새 PLOT을 올리면 이전 PLOT에서 고친 위치(JB 이동·경로·트레이 크기)는 지워지고 새로 계산합니다.</div>
   <div class="panel" style="margin-top:16px">
     <div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${running?esc(j.msg):(j.state==="error"?"오류":(st.extracted?"추출 완료":"대기"))}</b>
       <span class="mono" style="color:var(--sub)">${running?`${j.page}/${j.total} · 심볼 ${j.symbols}`:(j.elapsed?`${j.elapsed}초`:"")}</span></div>
@@ -1595,12 +1596,11 @@ function plotOverlay(pp) {
 }
 function plotTab(d) {
   const pp = d.plot;
-  const card = (kind, title, desc, fn) => `<div class="fcard ${fn?"ok":"opt"}" style="min-height:120px"><div class="hd">${esc(title)}<span class="st">${fn?"올림":"없음"}</span></div>
-    <div class="bd"><div class="n">${fn?`<span class="fn">${esc(fn)}</span>`:esc(desc)}</div>
-    <label class="btn sm line">${fn?"다른 파일":"파일 선택"}<input type="file" accept=".pdf" data-plup="${kind}"></label></div></div>`;
-  const files = `<div class="grid g2" style="margin-bottom:14px">${card("plot","PLOT PLAN (벡터 PDF)","최신 PLOT PLAN. 장비 태그 글자가 P&ID와 같은 형식이면 위치가 자동으로 잡힙니다.", pp&&pp.file)}
-    ${card("plotref","축척 참고 도면 (선택)","축척 표기가 없는 확대본일 때, 축척(1:N)이 적힌 이전 PLOT PLAN을 올리면 같은 장비 크기로 축척을 맞춥니다.", pp&&pp.ref)}</div>`;
-  if (!pp) return files + `<div class="empty">PLOT PLAN을 올리면 계기·JB·제어실 위치 초안을 그리고 케이블 길이를 도면 좌표로 계산합니다.</div>`;
+  // v13.19: PLOT is uploaded only in STEP 2 (two upload places were confusing); this tab shows which file is used
+  const files = `<div class="panel" style="padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:13px;margin-bottom:14px"><b>PLOT PLAN</b>
+    ${pp&&pp.file?`<span class="mono">${esc(pp.file)}</span>${pp.ref?`<span style="color:var(--sub)">· 축척 참고 ${esc(pp.ref)}</span>`:""}`:`<span style="color:var(--sub)">아직 없음</span>`}
+    <span style="flex:1"></span><span style="font-size:12px;color:var(--sub)">올리기 · 바꾸기는 STEP 2</span><button class="btn sm line" data-go2>STEP 2로</button></div>`;
+  if (!pp) return files + `<div class="empty">STEP 2에서 PLOT PLAN을 올리면 계기·JB·제어실 위치 초안을 그리고 케이블 길이를 도면 좌표로 계산합니다.</div>`;
   const st = s => s==="ok" ? `<span class="chip g">확인</span>` : s==="check" ? `<span class="chip y">확인 필요</span>` : `<span class="chip r">입력 필요</span>`;
   const qs = pp.questions.map(q => `<div class="ritem" style="cursor:default">
     <div class="a"><b>${esc(q.title)}</b>${st(q.state)}</div><div class="b">${esc(q.text)}${q.why?`<br><span style="color:var(--mute)">${esc(q.why)}</span>`:""}</div>
@@ -1633,11 +1633,7 @@ function plotTab(d) {
     </div></div>`;
 }
 function bindPlot(m, upd) {
-  m.querySelectorAll("[data-plup]").forEach(inp => inp.onchange = async () => {
-    const f = inp.files[0]; if (!f) return;
-    toast("올리는 중… PLOT PLAN 읽기는 몇 초 걸립니다");
-    try { await api(P("upload?kind="+inp.dataset.plup), {method:"POST", headers:{"X-Filename":encodeURIComponent(f.name)}, body:f}); upd({}); }
-    catch(e) { toast(e.message, true); } });
+  m.querySelectorAll("[data-go2]").forEach(b => b.onclick = () => go("extract"));
   m.querySelectorAll("[data-plok]").forEach(b => b.onclick = () => plotPost({confirm:b.dataset.plok}, m));
   m.querySelectorAll("[data-plpick]").forEach(b => b.onclick = () => { PL.pick = PL.pick===b.dataset.plpick ? null : b.dataset.plpick; PL.pts = []; renderCable(m); });
   m.querySelectorAll("[data-rkdel]").forEach(a => a.onclick = () => plotPost({rack_del:+a.dataset.rkdel}, m));
@@ -1696,7 +1692,7 @@ async function renderCable(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 6</div><h1>케이블</h1>
     <p class="lead">만들어진 인덱스의 IO로 분기 케이블, 멀티 케이블을 뽑습니다. 분리 기준은 여기서 정해 STEP 7 JB로 내려갑니다. JB 크기·위치는 STEP 7 결과를 씁니다. PLOT PLAN이 있으면 도면 좌표로, 없으면 가정 길이로 계산합니다. (변경 ${d.changed}건)</p></div>
-    <div style="display:flex;gap:8px"><button class="btn line" id="ckreset">기본값으로</button><button class="btn" id="ckmk">케이블 · JB 엑셀 만들기</button></div></div>
+    <div style="display:flex;gap:8px"><button class="btn line" id="ckreset">기본값으로</button><button class="btn" id="ckmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0">
       <div class="panel">
@@ -1721,9 +1717,9 @@ async function renderCable(m) {
   if ($("#ckcomp")) $("#ckcomp").onclick = async () => { if (!confirm(`지금 설정을 회사 기본 프리셋('${d.company_preset}')으로 저장할까요? 새 프로젝트에 자동으로 적용됩니다.`)) return; await upd({preset_save: d.company_preset}); toast("회사 기본 프리셋을 저장했습니다"); };
   $("#cksave").onclick = async () => { const n = $("#ckname").value.trim(); if (!n) return toast("프리셋 이름을 입력하세요", true); await upd({preset_save:n}); toast("프리셋을 저장했습니다"); };
   $("#ckmk").onclick = async () => { const b = $("#ckmk"); b.disabled = true; b.textContent = "만드는 중…";
-    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + " 생성 · 5 출력 화면에서 받을 수 있습니다"); }
+    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + (r.files.some(f => /^Cable_JB_Tray/.test(f)) ? " 생성 - 케이블 · JB · 트레이 · 서포트 시트 한 파일, output\\LATEST · 5 출력에서 받기" : " 생성 · 5 출력 화면에서 받을 수 있습니다")); }
     catch(e) { toast(e.message, true); }
-    if ($("#ckmk")) { $("#ckmk").disabled = false; $("#ckmk").textContent = "케이블 · JB 엑셀 만들기"; } };
+    if ($("#ckmk")) { $("#ckmk").disabled = false; $("#ckmk").textContent = "Cable · JB · Tray Schedule 엑셀"; } };
 }
 /* ---------------------------------------------------------------- 7 JB */
 const JM = {tab:0, sel:null, drag:null, hover:null, single:null, showSlots:false, view:"list"};
@@ -1786,7 +1782,7 @@ function jbStationCard(d) {
 }
 function jbPlotTab(d) {
   const pp = d.plot;
-  if (!pp) return `<div class="empty" style="margin-top:12px">STEP 6 'PLOT PLAN 초안' 탭에서 PLOT PLAN을 올리면 JB를 랙 기둥·장비 가장자리에 배치합니다. 지금은 도면 순서로 묶기만 합니다.</div>`;
+  if (!pp) return `<div class="empty" style="margin-top:12px">STEP 2에서 PLOT PLAN을 올리면 JB를 랙 기둥·장비 가장자리에 배치합니다. 지금은 도면 순서로 묶기만 합니다.</div>`;
   const g = jbGeo(d), s = d.summary;
   return `<div style="display:flex;gap:16px;align-items:flex-start;margin-top:12px">
     <div style="width:320px;flex:none">
@@ -1844,7 +1840,7 @@ async function renderJB(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 7</div><h1>JB (정션박스)</h1>
     <p class="lead">STEP 6 분리 기준으로 묶인 계기를 JB에 담습니다. 크기(40·60·80P)와 스페어로 JB·멀티를 정하고, PLOT PLAN의 랙 기둥·장비 가장자리 자리에 배치합니다.</p></div>
-    <div style="display:flex;gap:8px">${moved.length?`<button class="btn line" id="jbrall">옮긴 JB 모두 자동으로 (${moved.length})</button>`:""}<button class="btn" id="jbmk">케이블 · JB 엑셀 만들기</button></div></div>
+    <div style="display:flex;gap:8px">${moved.length?`<button class="btn line" id="jbrall">옮긴 JB 모두 자동으로 (${moved.length})</button>`:""}<button class="btn" id="jbmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0"><div class="panel"><div class="tabs">${tabs}</div>${body}</div>${jbList(d)}</div>
     <div class="side">${jbSide(d)}</div>
@@ -1862,8 +1858,8 @@ async function renderJB(m) {
     upd({set:{[it.id]: el.classList.contains("on") ? it.options.find(o=>o!==it.on) : it.on}}); });
   if ($("#jbrall")) $("#jbrall").onclick = () => { if (confirm("옮긴 JB를 모두 자동 위치로 되돌릴까요?")) plotUpd({jb_reset: moved}); };
   $("#jbmk").onclick = async () => { const b = $("#jbmk"); b.disabled = true; b.textContent = "만드는 중…";
-    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + " 생성 · 5 출력 화면에서 받을 수 있습니다"); } catch(e) { toast(e.message, true); }
-    if ($("#jbmk")) { $("#jbmk").disabled = false; $("#jbmk").textContent = "케이블 · JB 엑셀 만들기"; } };
+    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + (r.files.some(f => /^Cable_JB_Tray/.test(f)) ? " 생성 - 케이블 · JB · 트레이 · 서포트 시트 한 파일, output\\LATEST · 5 출력에서 받기" : " 생성 · 5 출력 화면에서 받을 수 있습니다")); } catch(e) { toast(e.message, true); }
+    if ($("#jbmk")) { $("#jbmk").disabled = false; $("#jbmk").textContent = "Cable · JB · Tray Schedule 엑셀"; } };
   if (JM.tab !== NT || !d.plot) return;
   const gg = jbGeo(d), slots = gg.slots || [], st = gg.stations || [], smax = +V.st_max || 4, mpt = d.plot.m_per_pt || .155;
   const occ = {}; st.forEach(x => { if (!x.id.includes(",")) occ[x.id] = x.jbs.length; });
@@ -1995,7 +1991,7 @@ async function renderTray(m) {
   const tabs = `<a class="${TM.tab===NT?"on":""}" data-trt="${NT}">PLOT 트레이</a>` + G.map((x,i)=>`<a class="${i===TM.tab?"on":""}" data-trt="${i}">${esc(x.title)}</a>`).join("")
     + `<a class="${TM.tab===NT+1?"on":""}" data-trt="${NT+1}">체크리스트</a>`;
   let body;
-  if (TM.tab === NT) body = !d.plot ? `<div class="empty" style="margin-top:12px">STEP 6에서 PLOT PLAN을 올리면 경로를 따라 트레이 구간을 만듭니다. 지금은 Perforated(계기 분기)만 냅니다.</div>`
+  if (TM.tab === NT) body = !d.plot ? `<div class="empty" style="margin-top:12px">STEP 2에서 PLOT PLAN을 올리면 경로를 따라 트레이 구간을 만듭니다. 지금은 Perforated(계기 분기)만 냅니다.</div>`
     : `<div style="display:flex;gap:16px;align-items:flex-start;margin-top:12px">
       <div style="width:330px;flex:none"><div class="panel" style="padding:0">${traySegCard(d)}</div>
         <div class="legend" style="margin-top:10px"><span><i style="background:#5fb4ea"></i>300</span><span><i style="background:#2c7fc0"></i>600</span><span><i style="background:#0b3d91"></i>900</span><span><i style="background:#e0002a"></i>Fill 초과 / 선택</span><span><i style="background:#8a6d00"></i>UG (점선)</span><span><i style="background:#f08a24"></i>JB</span></div>
@@ -2008,7 +2004,7 @@ async function renderTray(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 8</div><h1>트레이</h1>
     <p class="lead">STEP 6·7 경로를 따라 사다리 트레이(랙), UG(랙 밖 간선), Perforated(JB → 계기)를 냅니다. 폭은 Fill ratio로 자동, 구간을 눌러 바꿀 수 있습니다.</p></div>
-    <div style="display:flex;gap:8px"><button class="btn" id="trmk">케이블 · JB · 트레이 엑셀 만들기</button></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="trmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0"><div class="panel"><div class="tabs">${tabs}</div>${body}</div>${trayTable(d)}</div>
     <div class="side">${traySide(d)}</div>
@@ -2023,8 +2019,8 @@ async function renderTray(m) {
     upd({set:{[it.id]: el.classList.contains("on") ? it.options.find(o=>o!==it.on) : it.on}}); });
   m.querySelectorAll("[data-segrow]").forEach(r => r.onclick = () => { TM.sel = r.dataset.segrow; TM.edit = {}; TM.tab = NT; renderTray(m); window.scrollTo(0,0); });
   $("#trmk").onclick = async () => { const b = $("#trmk"); b.disabled = true; b.textContent = "만드는 중…";
-    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + " 생성 · 5 출력 화면에서 받을 수 있습니다"); } catch(e) { toast(e.message, true); }
-    if ($("#trmk")) { $("#trmk").disabled = false; $("#trmk").textContent = "케이블 · JB · 트레이 엑셀 만들기"; } };
+    try { const r = await post(P("cable_export"), {}); toast(r.files.join(", ") + (r.files.some(f => /^Cable_JB_Tray/.test(f)) ? " 생성 - 케이블 · JB · 트레이 · 서포트 시트 한 파일, output\\LATEST · 5 출력에서 받기" : " 생성 · 5 출력 화면에서 받을 수 있습니다")); } catch(e) { toast(e.message, true); }
+    if ($("#trmk")) { $("#trmk").disabled = false; $("#trmk").textContent = "Cable · JB · Tray Schedule 엑셀"; } };
   const svg = $("#trsvg");
   if (svg) svg.querySelectorAll("[data-seg]").forEach(el => el.onclick = () => { TM.sel = TM.sel === el.dataset.seg ? null : el.dataset.seg; TM.edit = {}; renderTray(m); });
   if ($("#trsx")) $("#trsx").onclick = () => { TM.sel = null; TM.edit = {}; renderTray(m); };
@@ -2163,7 +2159,7 @@ async function renderSupport(m) {
     + `<a class="${SPM.tab===NT+1?"on":""}" data-spt="${NT+1}">체크리스트</a>`;
   const T = d.sup_types;
   let body;
-  if (SPM.tab === NT) body = !d.plot ? `<div class="empty" style="margin-top:12px">STEP 6에서 PLOT PLAN을 올리면 트레이 구간을 따라 서포트를 놓습니다. 지금은 Perforated 브래킷(계기 태그별)만 냅니다.</div>`
+  if (SPM.tab === NT) body = !d.plot ? `<div class="empty" style="margin-top:12px">STEP 2에서 PLOT PLAN을 올리면 트레이 구간을 따라 서포트를 놓습니다. 지금은 Perforated 브래킷(계기 태그별)만 냅니다.</div>`
     : `<div style="margin-top:12px">${supQuestions(d)}</div><div style="display:flex;gap:16px;align-items:flex-start">
       <div style="width:300px;flex:none">${supSegCard(d)}${supSliders(d)}
         <div class="legend">${["L","T","H","RT","RF","RC","UB"].map(k=>`<span><i style="background:${SP_COL[k]}"></i>${esc(T[k])}</span>`).join("")}<span><i style="background:#c2185b"></i>✕ 익스펜션</span></div>
@@ -2180,7 +2176,7 @@ async function renderSupport(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 9</div><h1>서포트</h1>
     <p class="lead">STEP 8 트레이·트렌치 구간을 따라 서포트를 놓고 형식별 물량(개수·강재·앵커·클램프)을 냅니다. 피팅·익스펜션은 NEMA VE 2, 간격·형식·자재는 일반값이고, 타피컬 드로잉이 오면 그 값으로 바꿉니다.</p></div>
-    <div style="display:flex;gap:8px"><button class="btn" id="spmk">케이블 · JB · 트레이 · 서포트 엑셀</button><button class="btn line" id="sp3d">3D 데이터 (JSON)</button><button class="btn line" id="spview">3D 보기</button></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="spmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button><button class="btn line" id="sp3d">3D 데이터 (JSON)</button><button class="btn line" id="spview">3D 보기</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0"><div class="panel"><div class="tabs">${tabs}</div>${body}</div>${supTable(d)}</div>
     <div class="side">${supSide(d)}</div>
@@ -2209,9 +2205,9 @@ async function renderSupport(m) {
     try { CK.data = await api(P("typical?t="+inp.dataset.sptyp), {method:"POST", body:f}); CK.data._p = S.project; renderSupport(m); toast("타피컬 그림을 넣었습니다"); } catch(e) { toast(e.message, true); } });
   m.querySelectorAll("[data-sptypdel]").forEach(b => b.onclick = async () => { try { CK.data = await api(P("typical?del=1&t="+b.dataset.sptypdel), {method:"POST", body:"x"}); CK.data._p = S.project; renderSupport(m); } catch(e) { toast(e.message, true); } });
   const btn = (id, path, lab) => { $(id).onclick = async () => { const b = $(id); b.disabled = true; b.textContent = "만드는 중…";
-    try { const r = await post(P(path), {}); toast(r.files.join(", ") + " 생성 · 5 출력 화면에서 받을 수 있습니다"); } catch(e) { toast(e.message, true); }
+    try { const r = await post(P(path), {}); toast(r.files.join(", ") + (r.files.some(f => /^Cable_JB_Tray/.test(f)) ? " 생성 - 케이블 · JB · 트레이 · 서포트 시트 한 파일, output\\LATEST · 5 출력에서 받기" : " 생성 · 5 출력 화면에서 받을 수 있습니다")); } catch(e) { toast(e.message, true); }
     if ($(id)) { $(id).disabled = false; $(id).textContent = lab; } }; };
-  btn("#spmk", "cable_export", "케이블 · JB · 트레이 · 서포트 엑셀");
+  btn("#spmk", "cable_export", "Cable · JB · Tray Schedule 엑셀");
   btn("#sp3d", "export_3d", "3D 데이터 (JSON)");
   $("#spview").onclick = () => window.open("/viewer3d?p=" + encodeURIComponent(S.project), "_blank");
 }
@@ -2296,6 +2292,10 @@ async function renderTwin(m) {
     </div>
   <div style="display:flex;gap:20px;align-items:flex-start">
   <div style="flex:1;min-width:0">
+    ${d.model ? `<div class="panel" style="padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:13px"><b>배관 3D</b><span class="mono">${esc(d.model)}</span>${b&&b.attach?`<span class="chip ${b.attach==="정밀"?"g":b.attach==="기본"?"b":"r"}">연결: ${esc(b.attach)}</span>`:""}<span style="flex:1"></span><label class="btn sm line">다른 파일<input type="file" accept=".html,.htm" class="twup0" style="display:none"></label></div>`
+      : `<div class="panel" id="twdrop0" style="border:2px dashed var(--blue);text-align:center;padding:22px"><h2 style="margin-bottom:6px">먼저 배관 3D 모델을 올리세요</h2>
+        <p class="xnote">배관팀이 준 3D 파일 (Three.js <b>.html</b>). 여기에 끌어다 놓거나 버튼을 누르세요. STEP 2 '입력 · 추출'에서 올려도 같습니다.</p>
+        <label class="btn" style="margin-top:8px">3D 파일 선택 (.html)<input type="file" accept=".html,.htm" class="twup0" style="display:none"></label></div>`}
     <div class="panel" id="lpbox" style="border-top:4px solid var(--blue)"><h2>3D 만들기</h2><div class="empty">불러오는 중…</div></div>
     <details id="twmore" ${S.twMore?"open":""}><summary style="cursor:pointer;margin:6px 0 12px;font-weight:600">자세히 (Seed · 주문 · 좌표 맞춤 · 랙/충돌 · AI 리뷰 · 인계 세트 · 기대값 잠금)</summary>
     ${d.model&&od?orderBox(od, d):""}
@@ -2368,8 +2368,11 @@ async function renderTwin(m) {
   if ($("#gtno")) $("#gtno").onclick = async () => { await post(P("gate"), {cancel: true}); toast("제안을 취소했습니다 (아무것도 바뀌지 않음)"); renderTwin(m); };
   $("#twother").onchange = async () => { const fl = $("#twother").files[0]; if (!fl) return;
     try { await api(P("upload?kind=other3d"), {method:"POST", headers:{"X-Filename":encodeURIComponent(fl.name)}, body:fl}); toast("다른 공종 파일을 올렸습니다. '만들기'를 누르면 충돌을 피합니다"); renderTwin(m); } catch(e) { toast(e.message, true); } };
-  $("#twup").onchange = async () => { const fl = $("#twup").files[0]; if (!fl) return;
+  const twUp = async fl => { if (!fl) return; toast("3D 모델 올리는 중…");
     try { await api(P("upload?kind=model3d"), {method:"POST", headers:{"X-Filename":encodeURIComponent(fl.name)}, body:fl}); toast("3D 모델을 올렸습니다"); renderTwin(m); } catch(e) { toast(e.message, true); } };
+  $("#twup").onchange = () => twUp($("#twup").files[0]);
+  m.querySelectorAll(".twup0").forEach(i => i.onchange = () => twUp(i.files[0]));     // v13.19: upload shown at the top of STEP 10
+  const tdz = $("#twdrop0"); if (tdz) { tdz.ondragover = e => e.preventDefault(); tdz.ondrop = e => { e.preventDefault(); twUp(e.dataTransfer.files[0]); }; }
   m.querySelectorAll("[data-twopen]").forEach(a => { const st = a.dataset.twopen;
     a.href = `/api/${P("twin_set/"+encodeURIComponent(st))}`; });
   if ($("#rvsend")) $("#rvsend").onclick = async () => { try { const r = await post(P("review3d"), {text: $("#rvtext").value});
