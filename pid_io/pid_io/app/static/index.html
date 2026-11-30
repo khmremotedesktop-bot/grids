@@ -465,7 +465,7 @@ async function renderLoop(data) {
       :`<div class="empty">아직 없음</div>`}
     ${open.length?`<div style="margin-top:12px"><b>검토 전 코멘트 ${open.length}</b>${open.map(cmt).join("")}</div>`:""}
     <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">글로 코멘트 추가 · 코파일럿 답 읽기</summary>
-      <textarea id="lptext" rows="2" style="width:100%;margin-top:6px" placeholder="예: 랙 교차부에서 트레이가 끊겨 보임"></textarea>
+      <textarea id="lptext" rows="2" style="width:100%;margin-top:6px" placeholder="무엇을 → 어떻게 (예: 랙 교차부 트레이 → 엘보로 잇기)"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center"><input id="lptarget" placeholder="대상 (객체 번호 / 위치)" style="width:180px">
         <select id="lpkind"><option value="PROMPT">그리는 방법</option><option value="BASE">배치·물량</option></select><select id="lpscope"><option value="프로젝트">이번만</option><option value="공통">항상</option></select>
         <input id="lpby" placeholder="이름" style="width:90px"><button class="btn sm" id="lpadd">추가</button></div>
@@ -502,6 +502,8 @@ async function renderLoop(data) {
   if ($("#lpansf")) $("#lpansf").onchange = async e => { const f = e.target.files[0]; if (f) ans({json: await f.text()}); };
   $("#lpseven").onchange = e => { LPS.seven = e.target.checked; };
   $("#lpadd").onclick = () => { const t = $("#lptext").value.trim(); if (!t) return toast("코멘트를 적어 주세요", true);
+    const c_ = t.replace(/[\s.,!?~·\-]/g, ""); if ((c_.length < 8 || c_.replace(/여기|거기|이거|저거|이부분|이곳|이상함|이상해|이상|확인|수정|필요|요망|바람|좀|요|함/g, "").length < 4)
+      && !confirm("코파일럿은 이 글만 읽습니다. '무엇을 → 어떻게'로 조금 더 적는 게 좋습니다.\n그대로 추가할까요?")) return;
     send({add:{text:t, target:$("#lptarget").value, kind:$("#lpkind").value, scope:$("#lpscope").value, by:$("#lpby").value}}); };
   box.querySelectorAll("[data-lpok]").forEach(b => b.onclick = () => { const id = b.dataset.lpok;
     send({id, rule_text: box.querySelector(`[data-lprule="${id}"]`).value, computer_text: box.querySelector(`[data-lpcomp="${id}"]`).value,
