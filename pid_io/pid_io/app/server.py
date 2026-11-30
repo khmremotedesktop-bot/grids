@@ -1407,7 +1407,10 @@ def loop_make(name: str, seven_only: bool = False):
         except Exception as e:                             # noqa: BLE001 - the summary still goes out, without the picture
             (pk / "PLOT_MARKUP_오류.txt").write_text(str(e), encoding="utf-8")
     z = LP.make_zip(pk, n, seven_only)
-    rd = {"round": n, "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
+    # v13.14 코파일럿 작업 키트: 작업본.html (Seed + 연결) + inst_layer.js (우리 그리기 코드) + inst_data.js + 시작하세요.md
+    inst_full = json.loads((od / "STRUCTURED_MODEL_DATA_FULL.json").read_text(encoding="utf-8"))
+    cz = LP.make_kit(pk, n, d / "input" / files["model3d"], inst_full, rules, name)
+    rd = {"round": n, "czip": cz.name, "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
           "prompt_sha": hashlib.sha256((pk / LP.PROMPT_NAME).read_bytes()).hexdigest()[:16],
           "rules": [c["rule_id"] for c in rules if c["status"] == "APPLIED" and c.get("rule_id")],
           "applied_comments": [c["id"] for c in rules if c.get("round_applied") == n],
@@ -2584,6 +2587,19 @@ class H(BaseHTTPRequestHandler):
                     if not f or not f.exists():
                         return self._send(404, {"error": "not found"})
                     return self._send(200, f.read_bytes(), "image/jpeg")
+                if sub == "ai3d_files" and method == "POST":   # v13.14: 작업본.html + inst_layer.js -> one HTML + checks
+                    b = self._json()
+                    n = int(b["round"])
+                    rd = next((x for x in LP.rounds(pdir(name)) if x["round"] == n), None)
+                    if not rd:
+                        raise ValueError("판이 없습니다")
+                    html, checks = LP.assemble_upload({f["name"]: f["text"] for f in b.get("files") or []}, _loop_pkg(name, rd) / LP.KIT_DIR)
+                    loop_attach_ai(name, n, "copilot_3d.html", html.encode("utf-8"))
+                    rs_ = LP.rounds(pdir(name))
+                    rd = next(x for x in rs_ if x["round"] == n)
+                    rd["check"] = checks
+                    LP.save_rounds(pdir(name), rs_)
+                    return self._send(200, {**loop_view(name), "check": checks})
                 if sub == "ai3d" and method == "POST":
                     fn = Path(unquote(self.headers.get("X-Filename", "ai3d.html"))).name
                     return self._send(200, loop_attach_ai(name, int(q.get("round", ["0"])[0]), fn, self._body()))
@@ -2593,7 +2609,7 @@ class H(BaseHTTPRequestHandler):
                     if not rd:
                         return self._send(404, {"error": "no round"})
                     pk = _loop_pkg(name, rd)
-                    f = {"zip": pk / rd["zip"], "prompt": pk / LP.PROMPT_NAME, "summary": pk / "BASE_SUMMARY.md",
+                    f = {"zip": pk / rd["zip"], "czip": pk / (rd.get("czip") or "-"), "start": pk / LP.KIT_DIR / LP.START_NAME, "prompt": pk / LP.PROMPT_NAME, "summary": pk / "BASE_SUMMARY.md",
                          "markup": pk / "PLOT_MARKUP.png", "guide": pk / LP.GUIDE_NAME, "answers": pk / LP.ANSWERS_NAME, "ai3d": pk / "model" / (rd.get("ai3d") or "-"),
                          "ref3d": next(iter(sorted((pk / "model").glob("*_R*[0-9].html"))), pk / "-")}.get(q.get("f", [""])[0])
                     if not f or not f.exists():

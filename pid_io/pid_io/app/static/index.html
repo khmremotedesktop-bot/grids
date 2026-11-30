@@ -403,14 +403,20 @@ async function renderLoop(data) {
   const N = last ? last.round : 0;
   let card = "";
   if (step === 1 && !last) card = `<p>시작하려면 <b>0판</b>을 만드세요. (지금 Base로 프롬프트 + 데이터 묶음)</p><button class="btn" id="wz0">0판 만들기</button>`;
-  else if (step === 1) card = `<p><b>${N}판</b>이 준비됐습니다. ① zip을 받아 코파일럿 작업 폴더에 풀고 ② 프롬프트를 코파일럿 채팅에 붙여 넣어 3D를 그리게 하세요.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="${F(N,"zip")}">① ${N}판 zip 받기</a><button class="btn line" id="wzcopy">② 프롬프트 복사</button></div>
-      <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:12px;font-size:13.5px;color:var(--sub)">③ 코파일럿이 그린 <b>3D HTML을 여기로 끌어다 놓으면</b> 2단계로 넘어갑니다
-        <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" accept=".html,.htm" data-lpai="${N}" style="display:none"></label></div>`;
+  else if (step === 1) card = last.czip ? `<p><b>${N}판</b>이 준비됐습니다.</p>
+      <ol style="margin:6px 0 10px 18px;line-height:1.9"><li><a class="btn sm" href="${F(N,"czip")}">${N}판 코파일럿 zip 받기</a> → VS Code에서 연 빈 폴더에 풀기 (파일 4개)</li>
+        <li><button class="btn sm line" id="wzcopy">안내 복사</button> → 코파일럿 채팅에 붙여 넣기 (코파일럿은 inst_layer.js만 고침)</li>
+        <li>끝나면 <b>작업본.html + inst_layer.js</b> 두 파일을 아래 상자에 같이 끌어다 놓기</li></ol>
+      <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;font-size:13.5px;color:var(--sub)"><b>작업본.html + inst_layer.js</b>를 여기로 같이 끌어다 놓기 → 2단계
+        <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" multiple accept=".html,.htm,.js" data-lpai="${N}" style="display:none"></label></div>`
+    : `<p><b>${N}판</b>은 예전 방식(코파일럿 키트 없음)입니다. 고급의 <b>${d.next}판 바로 만들기</b>로 새 판을 만들면 코파일럿 zip(파일 4개)이 생깁니다.</p>
+      <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:8px;font-size:13.5px;color:var(--sub)">그래도 이 판에 3D를 붙이려면 HTML을 여기로
+        <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" multiple accept=".html,.htm,.js" data-lpai="${N}" style="display:none"></label></div>`;
   else if (step === 2) card = `<p><b>${N}판 3D</b>를 열어 보고, 이상한 곳은 화면 오른쪽 아래 <b>📷 캡처 · 코멘트</b>로 남기세요.${d.comments.some(c=>c.status==="APPLIED"&&c.rule_id&&c.round_applied===N)?" 왼쪽 아래 <b>지난 판 코멘트</b>는 고쳐졌는지 ✓ / ✗ 눌러 주세요.":""}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" target="_blank" href="${V3(N,"ai3d")}">3D 열기 📷</a>
         <button class="btn line" id="wzseen">다 봤음 → 3단계</button><span class="def">이번 판 코멘트 ${nCap}개</span></div>
-      <div id="lpdz" style="border:1px dashed var(--line);border-radius:8px;padding:8px;text-align:center;margin-top:10px;font-size:12px;color:var(--sub)">다른 3D로 바꾸려면 여기로 끌어다 놓기</div>`;
+      ${(last.check||[]).length?`<div style="margin-top:10px;font-size:13px"><b>올린 파일 점검</b>${last.check.map((c,k)=>`<div style="margin-top:3px">${c.ok?"✅":"⚠️"} ${esc(c.what)}${c.ok?"":` <button class="btn sm line" data-wzfix="${k}">코파일럿에 줄 문장 복사</button>`}</div>`).join("")}</div>`:""}
+      <div id="lpdz" style="border:1px dashed var(--line);border-radius:8px;padding:8px;text-align:center;margin-top:10px;font-size:12px;color:var(--sub)">고쳐 온 파일로 바꾸려면 여기로 끌어다 놓기 (작업본.html + inst_layer.js)</div>`;
   else if (step === 3) card = curOpen.length
       ? `<p>코멘트 <b>${curOpen.length}개</b>. 반영할 것은 체크된 그대로 두고, 뺄 것만 체크를 푸세요.</p>
         ${curOpen.map(c => `<div style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-l);border-radius:8px;padding:8px;margin:6px 0">
@@ -448,9 +454,11 @@ async function renderLoop(data) {
   box.innerHTML = h;
   const wz = async (path, body) => { try { await post(P(path), body); renderLoop(); } catch(e) { toast(e.message, true); } };
   if ($("#wz0")) $("#wz0").onclick = () => loopMake();
-  if ($("#wzcopy")) $("#wzcopy").onclick = async () => { try { const t = await (await fetch(F(N,"prompt"))).text();
+  if ($("#wzcopy")) $("#wzcopy").onclick = async () => { try { const t = await (await fetch(F(N,"start"))).text();
       try { await navigator.clipboard.writeText(t); } catch(_) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-      toast(`${N}판 프롬프트를 복사했습니다 - 코파일럿 채팅에 붙여 넣으세요`); } catch(e) { toast(e.message, true); } };
+      toast(`${N}판 안내(시작하세요.md)를 복사했습니다 - 코파일럿 채팅에 붙여 넣으세요`); } catch(e) { toast(e.message, true); } };
+  box.querySelectorAll("[data-wzfix]").forEach(b => b.onclick = async () => { const t = last.check[+b.dataset.wzfix].fix;
+    try { await navigator.clipboard.writeText(t); } catch(_) { prompt("복사해서 코파일럿에 주세요", t); return; } toast("복사했습니다 - 코파일럿 채팅에 붙여 넣으세요"); });
   if ($("#wzseen")) $("#wzseen").onclick = () => wz("loop/reviewed", {round:N, value:true});
   if ($("#wzback")) $("#wzback").onclick = () => wz("loop/reviewed", {round:N, value:false});
   if ($("#wzapply")) $("#wzapply").onclick = async () => { const items = curOpen.filter(c => c.kind === "PROMPT").map(c => ({id:c.id,
@@ -480,14 +488,16 @@ async function renderLoop(data) {
   box.querySelectorAll("[data-lphold]").forEach(b => b.onclick = () => send({id:b.dataset.lphold, hold:true}));
   box.querySelectorAll("[data-lpdel]").forEach(b => b.onclick = () => confirm("이 코멘트를 지울까요?") && send({id:b.dataset.lpdel, delete:true}));
   box.querySelectorAll("[data-lpret]").forEach(b => b.onclick = () => confirm("이 규칙을 다음 판부터 뺄까요? (기록은 남습니다)") && send({id:b.dataset.lpret, retire:true}));
-  const up3d = async (n, f) => { if (!f) return; if (!/\.html?$/i.test(f.name)) return toast("HTML 파일(.html)만 올릴 수 있습니다", true);
-    try { const r = await api(P("loop/ai3d") + "?round=" + n, {method:"POST", headers:{"X-Filename": encodeURIComponent(f.name)}, body: f});
-      toast(`${n}판에 회사 AI 3D를 붙였습니다 - '3D 열기 📷'로 보고 캡처 · 코멘트`); renderLoop(r); } catch(e) { toast(e.message, true); } };
-  box.querySelectorAll("[data-lpai]").forEach(inp => inp.onchange = () => up3d(inp.dataset.lpai, inp.files[0]));
+  const up3d = async (n, fl) => { const fs = [...(fl||[])].filter(f => /\.(html?|js)$/i.test(f.name)); if (!fs.length) return toast("작업본.html과 inst_layer.js를 올려 주세요", true);
+    if (!fs.some(f => /\.html?$/i.test(f.name))) return toast("HTML 파일(작업본.html)이 없습니다", true);
+    try { const files = await Promise.all(fs.map(async f => ({name:f.name, text: await f.text()})));
+      const r = await post(P("loop/ai3d_files"), {round:+n, files}); const bad = (r.check||[]).filter(c => !c.ok);
+      toast(bad.length ? `${n}판 3D를 붙였습니다 - 점검 ${bad.length}건 확인 필요` : `${n}판 3D를 붙였습니다 - 점검 통과`, bad.length>0); renderLoop(r); } catch(e) { toast(e.message, true); } };
+  box.querySelectorAll("[data-lpai]").forEach(inp => inp.onchange = () => up3d(inp.dataset.lpai, inp.files));
   const dropOn = (el, n) => { if (!el) return;                       // v13.11 drag & drop
     el.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); el.style.background = "#fff3cd"; });
     el.addEventListener("dragleave", () => { el.style.background = ""; });
-    el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.style.background = ""; up3d(n, e.dataTransfer.files[0]); }); };
+    el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.style.background = ""; up3d(n, e.dataTransfer.files); }); };
   if (last) dropOn($("#lpdz"), last.round);
   box.querySelectorAll("[data-lpdrop]").forEach(tr => dropOn(tr, tr.dataset.lpdrop));
 }
