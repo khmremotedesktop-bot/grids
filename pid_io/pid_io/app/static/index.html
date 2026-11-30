@@ -173,6 +173,10 @@ div:has(> .side) > div:first-child{min-width:560px}
 .hidden{display:none!important}
 .dot{display:inline-block;width:8px;height:8px;margin-right:6px}
 .nw th,.nw td{white-space:nowrap}.nw td:last-child{white-space:normal}
+/* v13.19 기본 / 전문가 화면: .xp = 전문가 화면에서만, 긴 표는 상자 안에서 스크롤 */
+body:not(.expert) .xp{display:none !important}
+.tblbox{max-height:460px;overflow:auto;border:1px solid var(--line-l);border-radius:6px}
+.tblbox table th{position:sticky;top:0;background:#fff;z-index:1}
 </style>
 </head>
 <body>
@@ -189,6 +193,11 @@ div:has(> .side) > div:first-child{min-width:560px}
       <button class="tog" id="simpletog"></button>
       <div><b>간이 모드 (개략 케이블 · JB)</b><div style="font-size:12.5px;color:var(--sub);line-height:1.6;margin-top:2px">
         STEP 6~10 확장 메뉴(케이블·JB·트레이·서포트·3D)를 숨기고, 인덱스 IO와 지역(유닛) 인식 결과로 <b>PLOT PLAN 위에 JB와 케이블 경로를 개략으로</b> 보여 주는 화면 하나만 둡니다. 시연·외부 공개용. 끄면 원래대로.</div></div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:flex-start;margin-top:14px">
+      <button class="tog" id="experttog"></button>
+      <div><b>전문가 화면</b><div style="font-size:12.5px;color:var(--sub);line-height:1.6;margin-top:2px">
+        평소에는 꺼 두세요. 켜면 채점 세부 · 리비전 대조 · AI 재판정 · 3D 인계 '자세히'(주문 · 좌표 · 충돌 · AI 리뷰 · 기대값 잠금) · 판 기록 세부 · 프롬프트 같은 세부 화면이 같이 보입니다.</div></div>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-start;margin-top:14px">
       <button class="tog" id="fittog"></button>
@@ -447,7 +456,7 @@ async function renderLoop(data) {
         <li>끝나면 <b>작업본.html + inst_layer.js</b> 두 파일을 아래 상자에 같이 끌어다 놓기</li></ol>
       <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;font-size:13.5px;color:var(--sub)"><b>작업본.html + inst_layer.js</b>를 여기로 같이 끌어다 놓기 → 2단계
         <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" multiple accept=".html,.htm,.js" data-lpai="${N}" style="display:none"></label></div>`
-    : `<p><b>${N}판</b>은 예전 방식(코파일럿 키트 없음)입니다. 고급의 <b>${d.next}판 바로 만들기</b>로 새 판을 만들면 코파일럿 zip(파일 4개)이 생깁니다.</p>
+    : `<p><b>${N}판</b>은 예전 방식(코파일럿 키트 없음)입니다. '지난 판' 칸의 <b>${d.next}판 바로 만들기</b>로 새 판을 만들면 코파일럿 zip(파일 4개)이 생깁니다.</p>
       <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:8px;font-size:13.5px;color:var(--sub)">그래도 이 판에 3D를 붙이려면 HTML을 여기로
         <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" multiple accept=".html,.htm,.js" data-lpai="${N}" style="display:none"></label></div>`;
   else if (step === 2) card = `<p><b>${N}판 3D</b>를 열어 보고, 이상한 곳은 화면 오른쪽 아래 <b>📷 캡처 · 코멘트</b>로 남기세요.${d.comments.some(c=>c.status==="APPLIED"&&c.rule_id&&c.round_applied===N)?" 왼쪽 아래 <b>지난 판 코멘트</b>는 고쳐졌는지 ✓ / ✗ 눌러 주세요.":""}</p>
@@ -461,7 +470,7 @@ async function renderLoop(data) {
           <input type="checkbox" data-wzt="${esc(c.id)}" ${c.kind==="PROMPT"?"checked":"disabled"} style="margin-top:4px;transform:scale(1.3)">
           ${IMG(c)}<div style="flex:1"><b class="mono">${esc(c.id)}</b> <span class="def">${c.round}판${c.target?" · "+esc(c.target):""}</span><div>"${esc(c.text)}"${GO(c)}</div>
           ${c.kind==="PROMPT"?`<select data-wzs="${esc(c.id)}" style="margin-top:4px"><option value="프로젝트" ${c.scope!=="공통"?"selected":""}>이번만 (이 프로젝트)</option><option value="공통" ${c.scope==="공통"?"selected":""}>항상 (다른 프로젝트도)</option></select>`
-            :`<div class="def" style="margin-top:4px">배치·물량 코멘트 → STEP 6~9에서 고친 뒤 고급의 '고쳤음'. 여기서는 그대로 둠</div>`}</div></div>`).join("")}
+            :`<div class="def" style="margin-top:4px">배치·물량 코멘트 → STEP 6~9에서 고친 뒤 아래 코멘트 목록의 '고쳤음'. 여기서는 그대로 둠</div>`}</div></div>`).join("")}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="wzapply">반영하고 ${d.next}판 만들기</button><button class="btn line" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`
       : `<p>남은 코멘트가 없습니다. 3D가 괜찮으면 <b>완성</b>, 더 볼 게 있으면 2단계로 돌아가세요.</p>
         <div style="display:flex;gap:8px"><button class="btn" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`;
@@ -472,34 +481,35 @@ async function renderLoop(data) {
         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ 실행 기록 · 보정 이력 · 점검 · Base 요약 · 3D 검토기록 · pid_io 참고 모델<br>&nbsp;&nbsp;checkpoint_T1-CI_….json</div>
       ${fin.check_fail ? (fin.check_fail.length ? `<p style="color:#b45309">형식 검사 FAIL ${fin.check_fail.length}: ${esc(fin.check_fail.slice(0,5).join(" · "))}</p>`
         : `<p style="color:#15803d">✓ 형식 검사 FAIL 0 (7종 · model/ 해시 · 크기 · 참조). 승인 · 독립 검증은 사람 몫이라 DRAFT_NOT_READY로 나갑니다.</p>`) : ""}
+      <p class="def" style="margin-top:4px"><b>승인 전에 할 일 (공종 책임자)</b>: 독립 검증 기대값 잠금 (가이드 G5) - 설정에서 '전문가 화면'을 켜고 '자세히 → 6. 독립 검증 기대값 잠금'.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/${P("loop/final")}">제출 zip 받기</a><a class="btn line" target="_blank" href="${V3(N,"ai3d")}">최종 3D 보기</a><a class="btn line" target="_blank" href="/api/${P("loop/reviewlog")}">3D 검토 기록 보기</a></div>
       <p class="def" style="margin-top:8px"><a id="wzfold" style="cursor:pointer;color:var(--blue)">📂 제출 폴더 열기</a> (${esc(fin.dir)}) · 더 고치려면 <a id="wzreopen" style="cursor:pointer;color:var(--blue)">완성 풀고 3단계로</a></p>`;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 만들기 ${last?`<span class="chip b">${N}판</span>`:""}</h2>
       <a target="_blank" href="/api/${P("loop/reviewlog")}" class="def">3D 검토 기록</a></div>
     ${bar}<div style="background:#fff;border:1px solid var(--line-l);border-radius:10px;padding:14px">${card}</div>
-    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--sub)">고급 (판 기록 · 코멘트 전체 · 직접 판 만들기 · 프롬프트)</summary>
-    <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><label style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> zip 7종만</label><button class="btn sm line" id="lpmk">${d.next}판 바로 만들기</button></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--sub)">지난 판 · 다음 판 바로 만들기 · 처음부터</summary>
+    <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><label class="xp" style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> zip 7종만</label><button class="btn sm line" id="lpmk">${d.next}판 바로 만들기</button></div>
     ${(() => { const L = d.layer || {}; const from = L.has && !L.reset;
       return `<div style="font-size:12.5px;margin:4px 0 10px;padding:8px 10px;background:var(--bg2,#f4f6f8)">다음 판(${d.next}판) 코파일럿 숙제의 그리기 코드:
         <b>${from?`${L.round}판 답안에서 시작`:"원래 코드로 처음부터"}</b>${from?` <span class="def">(${esc(L.at||"")}에 받아 들인 inst_layer.js - 이미 고친 건 두고 새 규칙만 고치게 함)</span>`:""}
         ${L.has?(from?`<button class="btn sm line" id="lplayreset" style="margin-left:6px">처음부터 (원래 코드)</button>`:`<button class="btn sm line" id="lplayback" style="margin-left:6px">${L.round}판 답안에서 시작으로 되돌리기</button>`):""}</div>`; })()}
-    ${R.length?`<table class="mini"><tr><th>판</th><th>만든 시각</th><th>들어간 규칙</th><th>회사 AI 3D</th><th>받기</th><th>파일</th></tr>
+    ${R.length?`<table class="mini"><tr><th>판</th><th>만든 시각</th><th class="xp">들어간 규칙</th><th>회사 AI 3D</th><th>받기</th><th class="xp">파일</th></tr>
       ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b>${r.final?' <span class="chip g">완성</span>':""}</td><td style="font-size:12px">${esc(r.at)}</td>
-        <td style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}</td>
+        <td class="xp" style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}</td>
         <td style="white-space:nowrap">${r.ai3d?`<a class="btn sm" target="_blank" href="${V3(r.round,"ai3d")}">3D 열기 📷</a> `:""}<label class="btn sm line">${r.ai3d?"바꾸기":"올리기"}<input type="file" accept=".html,.htm" data-lpai="${r.round}" style="display:none"></label></td>
         <td style="white-space:nowrap;font-size:12px">${r.czip?`<a class="btn sm line" href="${F(r.round,"czip")}" title="그 판에 코파일럿에게 준 숙제 (파일 4개)${r.layer_from!=null?` - ${r.layer_from}판 답안에서 시작`:""}">숙제 zip</a> `:""}${r.ai3d?`<a class="btn sm line" href="${F(r.round,"ai3d")}&dl=1" title="그 판에 받은 코파일럿 3D (HTML)">받은 3D</a>`:""}${!r.czip&&!r.ai3d?"-":""}</td>
-        <td style="font-size:12px"><details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">기록 보기</summary>
+        <td class="xp" style="font-size:12px"><details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">기록 보기</summary>
           <a href="${F(r.round,"zip")}">판 기록 묶음 (참고)</a><br><a href="${F(r.round,"prompt")}">프롬프트</a><br><a href="${F(r.round,"summary")}">요약</a><br><a href="${F(r.round,"guide")}">코파일럿 안내</a><br><a target="_blank" href="${F(r.round,"markup")}">PLOT 마크업</a><br><a target="_blank" href="${V3(r.round,"ref3d")}">우리 미리보기 (확인용)</a><br><span class="mono def">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</span></details></td></tr>`).join("")}</table>`
       :`<div class="empty">아직 없음</div>`}
     ${open.length?`<div style="margin-top:12px"><b>검토 전 코멘트 ${open.length}</b>${open.map(cmt).join("")}</div>`:""}
-    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">글로 코멘트 추가 · 코파일럿 답 읽기</summary>
+    <details class="xp" style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">글로 코멘트 추가 · 코파일럿 답 읽기</summary>
       <textarea id="lptext" rows="2" style="width:100%;margin-top:6px" placeholder="무엇을 → 어떻게 (예: 랙 교차부 트레이 → 엘보로 잇기)"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center"><input id="lptarget" placeholder="대상 (객체 번호 / 위치)" style="width:180px">
         <select id="lpkind"><option value="PROMPT">그리는 방법</option><option value="BASE">배치·물량</option></select><select id="lpscope"><option value="프로젝트">이번만</option><option value="공통">항상</option></select>
         <input id="lpby" placeholder="이름" style="width:90px"><button class="btn sm" id="lpadd">추가</button></div>
       ${last?`<div style="margin-top:8px"><button class="btn sm line" id="lpans">코파일럿 답 읽기 (${last.round}판)</button> <label class="btn sm line">답 파일 올리기<input type="file" accept=".json" id="lpansf" style="display:none"></label></div>`:""}</details>
     ${done.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">처리한 코멘트 ${done.length}</summary>${done.map(cmt).join("")}</details>`:""}
-    ${d.prompt?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">지금 프롬프트 (${last.round}판) 보기</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:420px;overflow:auto;background:#f6f7f6;padding:10px">${esc(d.prompt)}</pre></details>`:""}</details>`;
+    ${d.prompt?`<details class="xp" style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">지금 프롬프트 (${last.round}판) 보기</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:420px;overflow:auto;background:#f6f7f6;padding:10px">${esc(d.prompt)}</pre></details>`:""}</details>`;
   box.innerHTML = h;
   const wz = async (path, body) => { try { await post(P(path), body); renderLoop(); } catch(e) { toast(e.message, true); } };
   if ($("#wz0")) $("#wz0").onclick = () => loopMake();
@@ -660,9 +670,10 @@ async function renderVPlan(data) {
 }
 
 /* ---------------------------------------------------------------- v13.4 설정 · 간이 모드 */
-const APP = {simple:false, fit:true};
+const APP = {simple:false, fit:true, expert:false};
 async function loadApp() { try { Object.assign(APP, await api("app_settings")); } catch(e) {} navState(); setTog(); fitZoom(); }
-function setTog() { const t = $("#simpletog"); if (t) t.classList.toggle("on", !!APP.simple); const f = $("#fittog"); if (f) f.classList.toggle("on", APP.fit !== false); }
+function setTog() { document.body.classList.toggle("expert", !!APP.expert); const x = $("#experttog"); if (x) x.classList.toggle("on", !!APP.expert);
+  const t = $("#simpletog"); if (t) t.classList.toggle("on", !!APP.simple); const f = $("#fittog"); if (f) f.classList.toggle("on", APP.fit !== false); }
 /* v13.4 화면 맞춤: the layout is drawn for 1440 CSS px; a narrower window (or a 125-150 % monitor) scales the whole page
    instead of squeezing the columns. Re-checked on resize and when the window moves to a monitor with another scale. */
 const DESIGN_W = 1440;
@@ -675,6 +686,8 @@ window.addEventListener("resize", () => { clearTimeout(_fitT); _fitT = setTimeou
 function watchDpr() { if (_dprMq) _dprMq.removeEventListener("change", onDpr); _dprMq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`); _dprMq.addEventListener("change", onDpr); }
 function onDpr() { fitZoom(); watchDpr(); if (["cable","jb","tray","support","simple"].includes(S.screen)) render(); }
 watchDpr();
+$("#experttog").onclick = async () => { Object.assign(APP, await post("app_settings", {expert: !APP.expert})); setTog();
+  toast(APP.expert ? "전문가 화면: 세부 화면이 모두 보입니다" : "기본 화면: 평소 쓰는 것만 보입니다"); };
 $("#fittog").onclick = async () => { Object.assign(APP, await post("app_settings", {fit: APP.fit === false})); setTog(); fitZoom(); };
 $("#quitbtn").onclick = async () => { if (!confirm("프로그램을 종료할까요? (작업 결과는 모두 저장되어 있습니다)")) return;
   try { await post("shutdown"); } catch(e) {} document.body.innerHTML = `<div style="padding:80px;text-align:center;font-size:18px">프로그램을 종료했습니다. 이 창을 닫아 주세요.</div>`; setTimeout(() => window.close(), 400); };
@@ -742,7 +755,7 @@ async function refCard(data) {
       ${cell("태그 일치", (t.pct??"-")+"%", t.used?`${fmt(t.hit)}/${fmt(t.ref)} · 우리만 ${fmt(t.extra)}`:`레퍼런스 태그 ${fmt(t.placeholder)}개가 XXXX 같은 미정 번호라 종합에서 뺌`, !t.used)}
     </div>
     <div style="font-size:12px;color:var(--sub);margin-top:6px;line-height:1.6">채점 기준: 둘 다 <b>플랜트 전체</b>(트레인·대수 포함, 스페어 제외). 일치 = 항목마다 min(레퍼런스, 우리) ÷ 레퍼런스. 종합 = 세 점수 평균 (A ≥ 95, B ≥ 85, C ≥ 70). 레퍼런스가 이전 리비전이면 낮게 나오는 게 정상일 수 있습니다 - 아래 차이 표로 이유를 보세요.</div>
-    <div class="grid g2" style="margin-top:10px;gap:12px">
+    <div class="grid g2 xp" style="margin-top:10px;gap:12px">
       <div><b style="font-size:13px">IO 종류별</b><table class="mini" style="margin-top:4px"><tr><th>IO</th><th>레퍼런스</th><th>우리</th><th>차이</th></tr>
         ${io.rows.map(([k,a,b])=>`<tr><td>${k}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td style="color:${b<a?"var(--red)":b>a?"#b7791f":"inherit"}">${b-a>0?"+":""}${fmt(Math.round(b-a))}</td></tr>`).join("")}</table>
         <b style="font-size:13px;display:block;margin-top:10px">어떻게 읽었나</b>
@@ -939,7 +952,7 @@ async function renderExtract(m) {
     <div class="panel stat"><div class="k">읽은 노트</div><div class="v">${fmt(ex.notes)}</div></div>
   </div>
   <div class="grid g2" style="margin-top:16px">
-    <div class="panel"><h2>심볼 분류</h2>
+    <div class="panel xp"><h2>심볼 분류</h2>
       ${Object.entries(ex.by_class).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="kv"><span>${esc(k)}</span><b>${fmt(v)}</b></div>`).join("")}</div>
     <div class="panel"><h2>도면 해석</h2>
       <div class="kv"><span>PDF</span><span class="mono">${esc(ex.pdf)} · ${ex.pages}p</span></div>
@@ -1305,7 +1318,7 @@ async function renderAIPanel() {
   const c = a.counts || {symbols:0, funcs:0};
   const pend = a.suggestions.filter(x=>x.status==="pending");
   const running = a.job && a.job.state === "running";
-  box.innerHTML = `<div class="panel" style="padding:14px 16px;margin-bottom:12px;border-top:3px solid var(--green)">
+  box.innerHTML = `<div class="panel xp" style="padding:14px 16px;margin-bottom:12px;border-top:3px solid var(--green)">
     <div style="display:flex;justify-content:space-between;align-items:center"><b>AI 재판정</b>
       <span class="chip ${a.provider==="none"?"":"g"}" style="cursor:pointer" id="aiset">${esc(PROVIDER_NAME[a.provider])}</span></div>
     <p class="lead" style="font-size:12.5px;margin:6px 0 10px">규칙이 확정하지 못한 것만 AI에게 묻습니다. 답은 제안으로 들어오고, 승인해야 반영됩니다.</p>
@@ -1462,7 +1475,7 @@ async function renderOutput(m) {
       <div class="kv"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="mkbsens" checked> 체크리스트를 하나씩 바꿔 다시 계산한 영향 시트 포함 (9번 시트, 약 1~2분)</label><span></span></div>
       <div style="margin-top:8px;display:flex;gap:8px"><button class="btn line" id="mkb">산출근거 만들기</button></div>
     </div>
-    <div class="panel"><h2>리비전 대조</h2>
+    <div class="panel xp"><h2>리비전 대조</h2>
       <p class="xnote">케이블·산출근거·3D 인계를 만들 때마다 결과가 저장됩니다. PLOT·3D 모델·체크리스트를 바꾼 뒤 두 시점을 고르면 무엇이 왜 바뀌었는지(장비 이동 → JB → 케이블 → 트레이) 엑셀로 냅니다.</p>
       <div id="revbox" class="empty" style="padding:14px">불러오는 중…</div>
       <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm line" id="revsave">지금 결과 저장</button><button class="btn sm" id="revcmp">고른 두 시점 대조</button></div>
@@ -1477,9 +1490,9 @@ async function renderOutput(m) {
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="isnote" placeholder="발행 메모 (예: 1차 견적용)" style="flex:1;font-size:12.5px"><button class="btn sm" id="issue" ${outs.latest.length?"":"disabled"}>LATEST 발행 (R${outs.issued.length})</button></div>
       ${outs.issued.length?`<div style="font-size:12.5px;margin:10px 0 4px"><b>ISSUED</b></div><table class="mini">${outs.issued.slice().reverse().map(r=>`<tr><td><b>${esc(r.rev)}</b></td><td style="font-size:12px">${esc(r.at)}</td><td style="font-size:12px">${esc(r.note||"")}</td>
         <td><a class="btn sm line" href="/api/${P("file/"+encodeURIComponent("ISSUED/"+r.dir))}">받기 (zip)</a></td></tr>`).join("")}</table>`:""}
-      <label class="drop" id="idrop" style="display:block;margin-top:10px;padding:10px;border:1px dashed var(--line);font-size:12.5px;cursor:pointer;text-align:center">이 파일이 최신인지 확인: 엑셀을 여기에 끌어다 놓거나 클릭<input type="file" id="idfile" style="display:none"></label>
-      <div id="idres" style="font-size:12.5px;margin-top:4px"></div>
-      <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">HISTORY ${outs.history_n}개 · v13.2 이전 파일 ${outs.old_n}개</summary>
+      <label class="drop xp" id="idrop" style="display:block;margin-top:10px;padding:10px;border:1px dashed var(--line);font-size:12.5px;cursor:pointer;text-align:center">이 파일이 최신인지 확인: 엑셀을 여기에 끌어다 놓거나 클릭<input type="file" id="idfile" style="display:none"></label>
+      <div id="idres" class="xp" style="font-size:12.5px;margin-top:4px"></div>
+      <details class="xp" style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">HISTORY ${outs.history_n}개 · v13.2 이전 파일 ${outs.old_n}개</summary>
         <table class="mini">${outs.history.concat(outs.old).map(f=>`<tr><td class="mono" style="font-size:11.5px">${esc(f.name)}</td><td style="font-size:11.5px">${esc(f.time)}</td>
         <td><a class="btn sm line" href="/api/${P("file/"+encodeURIComponent(f.name))}">받기</a></td></tr>`).join("")}</table></details>
     </div>
@@ -1577,7 +1590,7 @@ function ckTables(d) {
   if (CK.view === "cab") body = `<table class="nw"><tr><th>Cable No</th><th>구분</th><th>From</th><th>To</th><th>사양</th><th>IO</th><th style="text-align:right">m</th><th>근거</th></tr>
     ${d.cables.map(c=>`<tr><td class="mono">${esc(c.no)}</td><td>${esc(c.kind)}</td><td class="mono">${esc(c.frm)}</td><td class="mono">${esc(c.to)}</td><td class="mono" style="font-size:12px">${esc(c.spec)}</td><td>${esc(c.io)}</td><td style="text-align:right">${fmt(c.length)}</td><td style="font-size:11.5px;color:var(--sub)">${esc(c.basis)}</td></tr>`).join("")}</table>
     ${d.cables_total>d.cables.length?`<p class="def" style="margin-top:6px">화면에는 ${fmt(d.cables.length)}가닥만 표시합니다. 전체 ${fmt(d.cables_total)}가닥은 엑셀에 들어갑니다.</p>`:""}`;
-  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("spec","사양별 물량")}${vt("jb",`JB 리스트 (${d.jbs.length})`)}${vt("cab",`케이블 스케줄 (${d.cables_total})`)}</div>${body}</div>`;
+  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("spec","사양별 물량")}${vt("jb",`JB 리스트 (${d.jbs.length})`)}${vt("cab",`케이블 스케줄 (${d.cables_total})`)}</div><div class="tblbox">${body}</div></div>`;
 }
 /* ---- PLOT PLAN tab (inside step 6) */
 const PL = {pick:null, pts:[], sel:null, edit:null, drag:null};
@@ -1836,10 +1849,10 @@ function jbSide(d) {
 }
 function jbList(d) {
   return `<div class="panel" style="margin-top:16px"><h2 style="font-size:14px;margin-bottom:8px">JB 리스트 (${d.jbs.length})</h2>
-    <table class="nw"><tr><th>JB</th><th>구분</th><th>System</th><th>신호</th><th>IS</th><th>크기</th><th>사용</th><th>스페어</th><th>채움</th><th>멀티</th><th>방폭</th><th>단자</th><th>글랜드</th><th>위치</th></tr>
+    <div class="tblbox"><table class="nw"><tr><th>JB</th><th>구분</th><th>System</th><th>신호</th><th>IS</th><th>크기</th><th>사용</th><th>스페어</th><th>채움</th><th>멀티</th><th>방폭</th><th>단자</th><th>글랜드</th><th>위치</th></tr>
     ${d.jbs.map(j=>`<tr><td class="mono"><b>${esc(j.no)}</b></td><td>${esc(j.kind)}</td><td>${esc(j.system)}</td><td>${esc(j.cls)}</td><td>${esc(j.is)}</td><td>${esc(j.size)}</td><td>${j.used}</td><td>${j.spare}</td><td>${Math.round((j.fill||0)*100)}%</td>
       <td class="mono" style="font-size:12px">${esc(j.multi)} (${esc(j.multi_size)})</td><td style="font-size:12px">${esc(j.ex)}</td><td>${j.terminals}</td><td>${j.gl_branch}+${j.gl_multi}</td>
-      <td style="font-size:12px">${esc(j.place)}${j.moved?' <span class="chip b" style="font-size:10px;padding:0 4px">이동</span>':""}</td></tr>`).join("")}</table></div>`;
+      <td style="font-size:12px">${esc(j.place)}${j.moved?' <span class="chip b" style="font-size:10px;padding:0 4px">이동</span>':""}</td></tr>`).join("")}</table></div></div>`;
 }
 async function renderJB(m) {
   const t = S.tok;
@@ -1999,7 +2012,7 @@ function trayTable(d) {
       <td style="font-size:11.5px">${c.legs.map(x=>`<span style="white-space:nowrap;color:${x.kind==="UG"?"#8a6d00":"#0b3d91"}">${esc(x.no)} <span style="color:var(--sub)">${esc(x.size)} ${x.m}m</span></span>`).join(" → ")}</td></tr>`).join("")}</table>`;
   if (TM.view === "pt") body = `<table class="nw"><tr><th>PT No</th><th>케이블</th><th>From (JB)</th><th>To (계기)</th><th>폭</th><th style="text-align:right">m</th></tr>
     ${t.pt.slice(0,400).map(p=>`<tr><td class="mono">${esc(p.no)}</td><td class="mono">${esc(p.cable)}</td><td class="mono">${esc(p.frm)}</td><td class="mono">${esc(p.to)}</td><td>${p.width}</td><td style="text-align:right">${p.length}</td></tr>`).join("")}</table>`;
-  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("seg",`트레이 · UG 구간 (${t.segments.length})`)}${vt("cab",`케이블별 트레이 (${Object.keys(t.by_cable||{}).length})`)}${vt("pt",`Perforated (${t.pt.length})`)}</div>${body}</div>`;
+  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("seg",`트레이 · UG 구간 (${t.segments.length})`)}${vt("cab",`케이블별 트레이 (${Object.keys(t.by_cable||{}).length})`)}${vt("pt",`Perforated (${t.pt.length})`)}</div><div class="tblbox">${body}</div></div>`;
 }
 async function renderTray(m) {
   const t = S.tok;
@@ -2166,7 +2179,7 @@ function supTable(d) {
     ${sp.joints.map(j=>`<tr><td class="mono">${esc(j.no)}</td><td class="mono">${esc(j.seg)}</td><td style="text-align:right">${j.at_m}</td><td style="text-align:right">${j.trays}</td><td class="mono" style="font-size:12px">${esc(j.tray_nos.join(", "))}</td><td style="text-align:right">${j.el}</td></tr>`).join("")}</table>`;
   if (SPM.view === "pt") body = `<p class="xnote">Perforated는 물량만 냅니다. 계기 태그마다 길이 ÷ 간격 = 브래킷 수.</p><table class="nw"><tr><th>Tag</th><th>PT No</th><th>From (JB)</th><th style="text-align:right">m</th><th style="text-align:right">브래킷</th><th style="text-align:right">kg</th></tr>
     ${sp.pt.slice(0,500).map(p=>`<tr><td class="mono"><b>${esc(p.tag)}</b></td><td class="mono">${esc(p.pt)}</td><td class="mono">${esc(p.jb)}</td><td style="text-align:right">${p.length}</td><td style="text-align:right">${p.count}</td><td style="text-align:right">${p.kg}</td></tr>`).join("")}</table>`;
-  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("type","형식별")}${vt("seg",`구간별 (${sp.segments.length})`)}${vt("list",`서포트 목록 (${sp.supports.length})`)}${vt("ej",`익스펜션 조인트 (${sp.joints.length})`)}${vt("pt",`Perforated 태그별 (${sp.pt.length})`)}</div>${body}</div>`;
+  return `<div class="panel" style="margin-top:16px"><div class="tabs" style="margin-bottom:10px">${vt("type","형식별")}${vt("seg",`구간별 (${sp.segments.length})`)}${vt("list",`서포트 목록 (${sp.supports.length})`)}${vt("ej",`익스펜션 조인트 (${sp.joints.length})`)}${vt("pt",`Perforated 태그별 (${sp.pt.length})`)}</div><div class="tblbox">${body}</div></div>`;
 }
 async function renderSupport(m) {
   const t = S.tok;
@@ -2196,7 +2209,7 @@ async function renderSupport(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 9</div><h1>서포트</h1>
     <p class="lead">STEP 8 트레이·트렌치 구간을 따라 서포트를 놓고 형식별 물량(개수·강재·앵커·클램프)을 냅니다. 피팅·익스펜션은 NEMA VE 2, 간격·형식·자재는 일반값이고, 타피컬 드로잉이 오면 그 값으로 바꿉니다.</p></div>
-    <div style="display:flex;gap:8px"><button class="btn" id="spmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button><button class="btn line" id="sp3d">3D 데이터 (JSON)</button><button class="btn line" id="spview">3D 보기</button></div></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="spmk" title="케이블 · JB · 트레이 · 서포트가 한 파일에 (어느 STEP에서 눌러도 같은 파일). 인덱스는 STEP 5에서">Cable · JB · Tray Schedule 엑셀</button><button class="btn line xp" id="sp3d">3D 데이터 (JSON)</button><button class="btn line xp" id="spview">3D 보기</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0"><div class="panel"><div class="tabs">${tabs}</div>${body}</div>${supTable(d)}</div>
     <div class="side">${supSide(d)}</div>
@@ -2320,7 +2333,7 @@ async function renderTwin(m) {
       ① 작업 중 → <b>코파일럿 zip</b> (1 보내기, 판마다 새로) - 회사 코파일럿에 줌. 지금까지 쌓인 규칙(프로토콜)이 안에 들어 있음<br>
       ② 끝나면 → <b>제출 zip</b> (✓ 완성 · 제출, 한 번) - 설계실에 냄. 표준 7종 + 최종 3D + 근거가 가이드 구조로 들어 있음</div>
     <div class="panel" id="lpbox" style="border-top:4px solid var(--blue)"><h2>3D 만들기</h2><div class="empty">불러오는 중…</div></div>
-    <details id="twmore" ${S.twMore?"open":""}><summary style="cursor:pointer;margin:6px 0 12px;font-weight:600">자세히 (Seed · 주문 · 좌표 맞춤 · 랙/충돌 · AI 리뷰 · 인계 세트 · 기대값 잠금)</summary>
+    <details id="twmore" class="xp" ${S.twMore?"open":""}><summary style="cursor:pointer;margin:6px 0 12px;font-weight:600">자세히 (Seed · 주문 · 좌표 맞춤 · 랙/충돌 · AI 리뷰 · 인계 세트 · 기대값 잠금)</summary>
     ${d.model&&od?orderBox(od, d):""}
     <div class="panel"><h2>1. 배관 3D 모델 (Seed)</h2>
       <div class="kv"><span>${d.model?`<b class="mono">${esc(d.model)}</b>`:"아직 없음"}</span><label class="btn sm line">${d.model?"다른 파일":"파일 선택 (.html)"}<input type="file" accept=".html,.htm" id="twup" style="display:none"></label></div>
@@ -2362,15 +2375,15 @@ async function renderTwin(m) {
       const old = v.old_version;
       return `<div style="margin:8px 0;padding:8px 10px;border:1px solid ${old?"#e0a400":"#16a34a"};background:${old?"#fff8e1":"#f0fdf4"}">
         <div>${v.round!=null?`<b>${v.round}판</b>의 `:""}7종: pid_io ${esc(v.version)} · ${esc(v.made_at)} · scope ${esc(v.scope_rev)} · rule ${esc(v.rule_rev)}</div>
-        ${old?`<div style="color:#b45309;margin-top:2px"><b>옛 버전 (지금 프로그램 ${esc(v.now)})</b> - 새 판을 만들면 최신 7종이 됩니다 (1 보내기 / 고급의 '바로 만들기')</div>`
+        ${old?`<div style="color:#b45309;margin-top:2px"><b>옛 버전 (지금 프로그램 ${esc(v.now)})</b> - 새 판을 만들면 최신 7종이 됩니다 (아래 '지난 판 · 다음 판 바로 만들기')</div>`
           :`<div style="color:#15803d;margin-top:2px">✓ 지금 프로그램 기준</div>`}
         <div class="def" style="margin-top:4px">7종은 따로 받지 않고 <b>제출 zip</b> 안에 들어갑니다.</div></div>`; })()}
-    ${files.map(([n,x])=>`<div style="margin-top:6px"><span class="mono" style="font-size:12px">${n}</span><br><span style="color:var(--sub)">${x}</span></div>`).join("")}
+    <div class="xp">${files.map(([n,x])=>`<div style="margin-top:6px"><span class="mono" style="font-size:12px">${n}</span><br><span style="color:var(--sub)">${x}</span></div>`).join("")}
     <div style="margin-top:10px"><b>+ 보강 모델 실파일</b> (SUPPLEMENTED_MODEL)<br><span style="color:var(--sub)">원본 HTML + 계장 레이어. 레이어 패널 '계장 (pid_io)', 객체 클릭 = 속성, '계장 찾기' 칸</span></div>
     <div style="margin-top:6px"><b>+ 구조화 모델 데이터</b> (STRUCTURED_MODEL_DATA, DELTA records)</div>
     <div style="margin-top:6px"><b>+ evidence\\</b> 실행 기록 run_*.json, 원도 보정 이력 correction_log.csv, 모델 자동 점검, 3D 리뷰·프로토콜</div>
     <div style="margin-top:6px"><b>+ checkpoint</b> 회사 Copilot 새 채팅 RESUME용</div>
-    <p class="xnote" style="margin-top:8px">회사 가이드 Rev.6 (AI3D-HANDOFF-1.1) 필드 그대로. 승인·확인자는 비워 두고 DRAFT_NOT_READY로 냅니다 (사람 몫).</p></div></div>
+    <p class="xnote" style="margin-top:8px">회사 가이드 Rev.6 (AI3D-HANDOFF-1.1) 필드 그대로. 승인·확인자는 비워 두고 DRAFT_NOT_READY로 냅니다 (사람 몫).</p></div></div></div>
   </div>`;
   renderVPlan(); renderLoop();
   if ($("#twmore")) $("#twmore").ontoggle = e => { S.twMore = e.target.open; };
