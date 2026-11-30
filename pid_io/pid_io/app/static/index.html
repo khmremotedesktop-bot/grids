@@ -277,7 +277,9 @@ async function api(path, opt={}) {
   OPS.set(id, o);
   o.show = setTimeout(() => { o.shown = true; progTick(o); o.tick = setInterval(() => progTick(o), 200); progPoll(id); }, post_ ? 250 : 700);
   try {
-    const r = await fetch("/api/" + path, {...opt, headers: {...(opt.headers || {}), "X-Op-Id": id}});
+    let r;
+    try { r = await fetch("/api/" + path, {...opt, headers: {...(opt.headers || {}), "X-Op-Id": id}}); }
+    catch (e) { lostConn(); throw new Error(LOST_MSG); }
     const ct = r.headers.get("content-type") || "";
     const body = ct.includes("json") ? await r.json() : await r.blob();
     if (!r.ok) throw new Error(body.error || r.statusText);
@@ -287,6 +289,21 @@ async function api(path, opt={}) {
     if (o.shown) { o.pct = 100; o.msg = "완료"; progUI(); await new Promise(res => setTimeout(res, 250)); }
     OPS.delete(id); progUI();
   }
+}
+/* v13.19: the program (server) stopped - say so plainly instead of "Failed to fetch" on every click */
+const LOST_MSG = "프로그램과 연결이 끊겼습니다 - 창을 닫고 실행.bat을 다시 눌러 주세요 (작업 결과는 저장되어 있습니다)";
+let _lost = null;
+function lostConn() {
+  if (_lost) return;
+  const b = document.createElement("div");
+  b.id = "lostbar";
+  b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#e0002a;color:#fff;padding:12px 18px;font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.25)";
+  b.innerHTML = `<b>프로그램이 꺼졌습니다.</b> 이 창을 닫고 <b>실행.bat</b>을 다시 눌러 주세요. 만든 파일·결정은 모두 저장되어 있습니다.
+    <span style="opacity:.85">(꺼진 이유는 projects 폴더의 _app.log 맨 아래에 남습니다 - 보내 주시면 고칩니다)</span>`;
+  document.body.appendChild(b);
+  _lost = setInterval(async () => {                       // came back (restarted): hide the bar
+    try { const r = await fetch("/api/ping"); if (r.ok) { clearInterval(_lost); _lost = null; b.remove(); toast("다시 연결되었습니다"); } } catch (e) {}
+  }, 3000);
 }
 const post = (path, data) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data||{})});
 const P = p => `p/${encodeURIComponent(S.project)}/${p}`;
@@ -643,7 +660,7 @@ watchDpr();
 $("#fittog").onclick = async () => { Object.assign(APP, await post("app_settings", {fit: APP.fit === false})); setTog(); fitZoom(); };
 $("#quitbtn").onclick = async () => { if (!confirm("프로그램을 종료할까요? (작업 결과는 모두 저장되어 있습니다)")) return;
   try { await post("shutdown"); } catch(e) {} document.body.innerHTML = `<div style="padding:80px;text-align:center;font-size:18px">프로그램을 종료했습니다. 이 창을 닫아 주세요.</div>`; setTimeout(() => window.close(), 400); };
-setInterval(() => fetch("/api/ping").catch(() => {}), 60000); fetch("/api/ping").catch(() => {});
+setInterval(() => fetch("/api/ping").catch(() => lostConn()), 20000); fetch("/api/ping").catch(() => {});   // v13.19: 20 s (the program stops 150 s after the window is gone)
 $("#setbtn").onclick = () => { $("#setdlg").style.display = "flex"; setTog();
   api("home").then(h => { $("#homep").textContent = h.home + (h.env ? " (환경 변수로 고정)" : ""); }).catch(()=>{}); };
 $("#homeopen").onclick = () => openFolder("home");

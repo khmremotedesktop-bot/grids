@@ -7,6 +7,10 @@ if sys.stdout is None or os.environ.get("PID_IO_NOCONSOLE"):     # pythonw (no c
     _log = Path(os.environ.get("PID_IO_HOME", Path.cwd() / "projects"))
     _log.mkdir(parents=True, exist_ok=True)
     sys.stdout = sys.stderr = open(_log / "_app.log", "a", encoding="utf-8", buffering=1)
+    import faulthandler                                            # v13.19: a hard crash (e.g. in a PDF library) also leaves its trace
+    faulthandler.enable(sys.stderr)
+    import time
+    print(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] 시작")
 
 from .server import main  # noqa: E402
 

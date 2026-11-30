@@ -2501,7 +2501,7 @@ class H(BaseHTTPRequestHandler):
                 LAST_PING[0] = time.time()
                 return self._send(200, {"ok": True})
             if parts[1:] == ["shutdown"] and method == "POST":
-                _shutdown(0.5)
+                _shutdown(0.5, "화면에서 종료 / 업데이트")
                 return self._send(200, {"ok": True})
             if parts[1:] == ["app_settings"]:
                 return self._send(200, app_settings(self._json() if method == "POST" else None))
@@ -3124,7 +3124,8 @@ def _app_browser():
 SRV = None
 
 
-def _shutdown(delay: float = 0.3):
+def _shutdown(delay: float = 0.3, why: str = ""):
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 프로그램 종료 - {why or '이유 없음'}")   # v13.19: every stop leaves its reason in _app.log
     threading.Timer(delay, lambda: SRV and SRV.shutdown()).start()
 
 
@@ -3146,12 +3147,19 @@ def open_app_window(url: str) -> bool:
         return False
 
     def watch():
+        # v13.19: the Edge process we started can end while the window is still open (Edge restarts or hands the window to
+        # another process, a download, an update). Stopping right then cut the program off mid-work ("Failed to fetch" on
+        # every click). Now: when that process ends, stop only if no window has pinged for 150 s (the page pings every 20 s, once a minute when minimised).
         t0 = time.time()
         proc.wait()
         if time.time() - t0 < 5:                           # handed over to an already running instance: keep serving
             return
-        print("창을 닫아 프로그램을 종료합니다")
-        _shutdown(0.1)
+        print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 앱 창 프로세스가 끝남 - 창이 남아 있으면 계속 실행 (2분 30초 동안 창 응답 없으면 종료)")
+        while True:
+            time.sleep(10)
+            if time.time() - LAST_PING[0] > 150:   # minimised windows ping only once a minute
+                _shutdown(0.1, "창을 닫음 (2분 30초 동안 창 응답 없음)")
+                return
     threading.Thread(target=watch, daemon=True).start()
     return True
 
@@ -3179,7 +3187,7 @@ def main(port: int = 8765, open_browser: bool = True):
             while True:
                 time.sleep(30)
                 if time.time() - LAST_PING[0] > 600:
-                    _shutdown(0)
+                    _shutdown(0, "10분 동안 열린 창 없음")
                     return
         threading.Thread(target=idle, daemon=True).start()
     try:
