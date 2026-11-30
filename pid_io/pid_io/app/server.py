@@ -1632,7 +1632,7 @@ def loop_make(name: str, seven_only: bool = False):
     inst_full = json.loads((od / "STRUCTURED_MODEL_DATA_FULL.json").read_text(encoding="utf-8"))
     lay_ = _layer_state(name)                             # v13.19: 지난 답안 (the last accepted inst_layer.js) unless reset
     cz = LP.make_kit(pk, n, d / "input" / files["model3d"], inst_full, rules, name,
-                     lay_.get("code") if not lay_.get("reset") else None, lay_.get("round"))
+                     lay_.get("code") if not lay_.get("reset") else None, lay_.get("round"), OR.load_common(HOME))
     rd = {"round": n, "czip": cz.name, "layer_from": None if lay_.get("reset") or not lay_.get("code") else lay_.get("round"), "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
           "prompt_sha": hashlib.sha256((pk / LP.PROMPT_NAME).read_bytes()).hexdigest()[:16],
           "rules": [c["rule_id"] for c in rules if c["status"] == "APPLIED" and c.get("rule_id")],
