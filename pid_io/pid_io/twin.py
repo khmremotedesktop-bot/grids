@@ -150,7 +150,7 @@ def parse_base(path: Path) -> dict:
 # ------------------------------------------------------------------ v13.18 3D 읽기 (any Three.js Seed, in the browser)
 TAG_RE = r"\\b\\d{1,3}-[A-Z]{1,5}-\\d{2,4}[A-Z]?(?:/[A-Z])?\\b"
 READER_JS = r"""<script>
-/* pid_io 3D 읽기: Three.js가 만드는 장면을 잡아서 (devtools hook) 장비 · 랙을 물체 이름 / userData에서 읽고, 더블클릭한 점을 앱에 알려 줌 */
+/* pid_io 3D 읽기: Three.js가 만드는 장면을 잡아서 (devtools hook) 장비 · 랙을 물체 이름 / userData에서 읽고, 클릭한 점을 앱에 알려 줌 */
 (function () {
   const DT = window.__THREE_DEVTOOLS__ || (window.__THREE_DEVTOOLS__ = new EventTarget());
   const seen = { renderer: null, scene: null, camera: null };
@@ -185,11 +185,21 @@ READER_JS = r"""<script>
   window.addEventListener('message', async ev => { if (ev.data && ev.data.pidio === 'scan') parent.postMessage({ pidio: 'scan', data: await scan() }, '*'); });
   window.addEventListener('load', () => setTimeout(() => {
     const cv = seen.renderer && seen.renderer.domElement; if (!cv) return;
-    cv.addEventListener('dblclick', async e => { const THREE = await T(); const r = cv.getBoundingClientRect();
+    // v13.19: pick = one click on the 3D (not a drag). Caught on window in the capture phase and stopped there, so the Seed's
+    // own click / double-click handlers (property popups) never see it, and label overlays on top of the canvas do not block it.
+    let down = null;
+    const onCv = e => { const r = cv.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    window.addEventListener('pointerdown', e => { down = onCv(e) ? [e.clientX, e.clientY] : null; }, true);
+    const swallow = e => { if (onCv(e)) { e.stopImmediatePropagation(); e.preventDefault(); } };
+    window.addEventListener('dblclick', swallow, true);
+    window.addEventListener('click', async e => {
+      if (!onCv(e)) return; swallow(e);
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;     // a drag (rotate / pan), not a pick
+      const THREE = await T(); const r = cv.getBoundingClientRect();
       const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), seen.camera);
       const h = ray.intersectObjects(seen.scene.children, true).find(x => x.object.visible && x.object.isMesh);
       if (h) { let o = h.object, t = null; while (o && !t) { t = tagOf(o); o = o.parent; }
-        parent.postMessage({ pidio: 'pick', p: h.point.toArray().map(n => +n.toFixed(2)), tag: t || '' }, '*'); } });
+        parent.postMessage({ pidio: 'pick', p: h.point.toArray().map(n => +n.toFixed(2)), tag: t || '' }, '*'); } }, true);
     parent.postMessage({ pidio: 'ready' }, '*');
   }, 1500));
 })();
