@@ -1527,7 +1527,16 @@ def _seven_pkg(name: str):
 
 
 def seven_info(name: str):
-    pk = _seven_pkg(name)
+    """v13.19: the 7 files that go out = those of the last 판 (the 제출 zip takes them from there)."""
+    from .. import loop3d as LP
+    rs = LP.rounds(pdir(name))
+    pk, rnd = (None, None)
+    if rs:
+        try:
+            pk, rnd = _loop_pkg(name, rs[-1]), rs[-1]["round"]
+        except Exception:                                  # noqa: BLE001
+            pk = None
+    pk = pk if pk and (pk / "00_manifest.json").exists() else _seven_pkg(name)
     if not pk:
         return None
     from .. import outputs as OUT
@@ -1542,7 +1551,7 @@ def seven_info(name: str):
             changed = now != ent["state"]
         except Exception:                                  # noqa: BLE001
             pass
-    return {"dir": pk.name, "version": ver, "made_at": str(g.get("made_at") or "")[:16].replace("T", " "),
+    return {"dir": pk.name, "round": rnd, "version": ver, "made_at": str(g.get("made_at") or "")[:16].replace("T", " "),
             "scope_rev": man.get("scope_rev"), "rule_rev": man.get("rule_rev"), "model_rev": man.get("model_rev"),
             "old_version": bool(ver and ver != VERSION), "changed": changed, "now": VERSION,
             "files": [f for f in SEVEN if (pk / f).exists()]}
