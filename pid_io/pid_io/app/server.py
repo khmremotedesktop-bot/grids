@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.18"                                      # pid_io version shown in handoff files
+VERSION = "v13.19"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -1450,7 +1450,12 @@ def export_basis(name: str, sensitivity: bool = True):
                                      progress=lambda k, n: prog(50 + 42 * k / max(1, n), f"설정 영향 {k}/{n}"))
     prog(93, "엑셀 쓰는 중")
     out = _hist(name, "basis", ".xlsx")
-    r = basis.write(out, name, rows, con, s, res, tr, sp, imap, sc, sk)
+    try:
+        dlog = json.loads((pdir(name) / "decision_log.json").read_text(encoding="utf-8"))
+    except Exception:                                      # noqa: BLE001 - no log yet
+        dlog = []
+    manual = {"overrides": overrides(name), "plot": dd, "log": dlog}     # v13.19: 3_IO근거 C (what a person set)
+    r = basis.write(out, name, rows, con, s, res, tr, sp, imap, sc, sk, manual)
     _finish(name, "basis", out)
     try:
         take_snapshot(name, "산출근거")
@@ -2501,7 +2506,7 @@ class H(BaseHTTPRequestHandler):
                 LAST_PING[0] = time.time()
                 return self._send(200, {"ok": True})
             if parts[1:] == ["shutdown"] and method == "POST":
-                _shutdown(0.5)
+                _shutdown(0.5, "화면에서 종료 / 업데이트")
                 return self._send(200, {"ok": True})
             if parts[1:] == ["app_settings"]:
                 return self._send(200, app_settings(self._json() if method == "POST" else None))
@@ -3020,7 +3025,17 @@ class H(BaseHTTPRequestHandler):
                 lat = OUT.latest(pdir(name))
                 hist = sorted([f for f in (d / "HISTORY").iterdir() if f.name != "history.json"], key=lambda p: -p.stat().st_mtime)
                 old = sorted([f for f in d.iterdir() if f.name not in ("LATEST", "ISSUED", "HISTORY", "captures")], key=lambda p: -p.stat().st_mtime)
-                return self._send(200, {"latest": [{**info(d / "LATEST" / v["file"], "LATEST/" + v["file"]), "kind": k, "at": v["at"], "rev": v.get("rev", "")}
+                _st = {}
+
+                def now_state(ver):                        # v13.19: LATEST made before the settings / JB / inputs changed?
+                    if ver not in _st:                     # (compared under the version that made the file: an update alone is not 'stale')
+                        try:
+                            _st[ver] = OUT.fingerprint(pdir(name), meta(name), cable.load(pdir(name))["values"], _plot_dec(name), ver)["state"]
+                        except Exception:                  # noqa: BLE001
+                            _st[ver] = None
+                    return _st[ver]
+                return self._send(200, {"latest": [{**info(d / "LATEST" / v["file"], "LATEST/" + v["file"]), "kind": k, "at": v["at"], "rev": v.get("rev", ""),
+                                                    "stale": bool(v.get("state") and now_state(v.get("pid_io", "v13.18")) not in (None, v["state"]))}
                                                    for k, v in lat.items() if (d / "LATEST" / v["file"]).exists()],
                                         "issued": OUT.issued_list(pdir(name)), "rev": OUT.current_rev(pdir(name)),
                                         "history": [info(f, "HISTORY/" + f.name) for f in hist[:60]], "history_n": len(hist),
@@ -3124,7 +3139,8 @@ def _app_browser():
 SRV = None
 
 
-def _shutdown(delay: float = 0.3):
+def _shutdown(delay: float = 0.3, why: str = ""):
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 프로그램 종료 - {why or '이유 없음'}")   # v13.19: every stop leaves its reason in _app.log
     threading.Timer(delay, lambda: SRV and SRV.shutdown()).start()
 
 
@@ -3146,12 +3162,19 @@ def open_app_window(url: str) -> bool:
         return False
 
     def watch():
+        # v13.19: the Edge process we started can end while the window is still open (Edge restarts or hands the window to
+        # another process, a download, an update). Stopping right then cut the program off mid-work ("Failed to fetch" on
+        # every click). Now: when that process ends, stop only if no window has pinged for 150 s (the page pings every 20 s, once a minute when minimised).
         t0 = time.time()
         proc.wait()
         if time.time() - t0 < 5:                           # handed over to an already running instance: keep serving
             return
-        print("창을 닫아 프로그램을 종료합니다")
-        _shutdown(0.1)
+        print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 앱 창 프로세스가 끝남 - 창이 남아 있으면 계속 실행 (2분 30초 동안 창 응답 없으면 종료)")
+        while True:
+            time.sleep(10)
+            if time.time() - LAST_PING[0] > 150:   # minimised windows ping only once a minute
+                _shutdown(0.1, "창을 닫음 (2분 30초 동안 창 응답 없음)")
+                return
     threading.Thread(target=watch, daemon=True).start()
     return True
 
@@ -3179,7 +3202,7 @@ def main(port: int = 8765, open_browser: bool = True):
             while True:
                 time.sleep(30)
                 if time.time() - LAST_PING[0] > 600:
-                    _shutdown(0)
+                    _shutdown(0, "10분 동안 열린 창 없음")
                     return
         threading.Thread(target=idle, daemon=True).start()
     try:

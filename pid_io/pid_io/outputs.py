@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 LATEST, ISSUED, HISTORY = "LATEST", "ISSUED", "HISTORY"
-KIND_NAME = {"index": "Instrument_Index", "cable": "Cable_Schedule", "basis": "산출근거", "pid_review": "P&ID_검토용",
+KIND_NAME = {"index": "Instrument_Index", "cable": "Cable_JB_Tray_Schedule", "basis": "산출근거", "pid_review": "P&ID_검토용",
              "json3d": "3D_데이터", "twin": "3D인계", "revcmp": "리비전대조"}
 
 
@@ -118,8 +118,11 @@ def publish(pdir: Path, src: Path, kind: str, project: str, fp: dict | None = No
         sha = _sha(dst, 64)
     lf = d[LATEST] / "_latest.json"
     cur = json.loads(lf.read_text(encoding="utf-8")) if lf.exists() else {}
+    prev = (cur.get(kind) or {}).get("file")                # v13.19: renamed kinds (Cable_Schedule -> Cable_JB_Tray_Schedule)
+    if prev and prev != dst.name and (d[LATEST] / prev).is_file():
+        (d[LATEST] / prev).unlink()                         # the old LATEST copy goes; its original stays in HISTORY
     cur[kind] = {"file": dst.name, "from": f"HISTORY/{src.name}", "at": time.strftime("%Y-%m-%d %H:%M"),
-                 "fid": (fp or {}).get("id", ""), "state": (fp or {}).get("state", ""), "rev": (fp or {}).get("rev", ""), "sha256": sha}
+                 "fid": (fp or {}).get("id", ""), "state": (fp or {}).get("state", ""), "pid_io": (fp or {}).get("pid_io", ""), "rev": (fp or {}).get("rev", ""), "sha256": sha}
     lf.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
     _record(pdir, {"kind": kind, "file": f"HISTORY/{src.name}", "at": cur[kind]["at"], "fid": cur[kind]["fid"], "state": cur[kind]["state"],
                    "sha256": _sha(src, 64) if src.is_file() else ""})
