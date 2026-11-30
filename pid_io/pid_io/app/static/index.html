@@ -482,8 +482,8 @@ async function renderLoop(data) {
       ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b>${r.final?' <span class="chip g">완성</span>':""}</td><td style="font-size:12px">${esc(r.at)}</td>
         <td style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}</td>
         <td style="white-space:nowrap">${r.ai3d?`<a class="btn sm" target="_blank" href="${V3(r.round,"ai3d")}">3D 열기 📷</a> `:""}<label class="btn sm line">${r.ai3d?"바꾸기":"올리기"}<input type="file" accept=".html,.htm" data-lpai="${r.round}" style="display:none"></label></td>
-        <td style="font-size:12px"><a href="${F(r.round,"zip")}"><b>제출 zip</b></a> <details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">더보기</summary>
-          <a href="${F(r.round,"prompt")}">프롬프트</a><br><a href="${F(r.round,"summary")}">요약</a><br><a href="${F(r.round,"guide")}">코파일럿 안내</a><br><a target="_blank" href="${F(r.round,"markup")}">PLOT 마크업</a><br><a target="_blank" href="${V3(r.round,"ref3d")}">우리 미리보기 (확인용)</a><br><span class="mono def">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</span></details></td></tr>`).join("")}</table>`
+        <td style="font-size:12px"><details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">기록 보기</summary>
+          <a href="${F(r.round,"zip")}">판 기록 묶음 (참고)</a><br><a href="${F(r.round,"prompt")}">프롬프트</a><br><a href="${F(r.round,"summary")}">요약</a><br><a href="${F(r.round,"guide")}">코파일럿 안내</a><br><a target="_blank" href="${F(r.round,"markup")}">PLOT 마크업</a><br><a target="_blank" href="${V3(r.round,"ref3d")}">우리 미리보기 (확인용)</a><br><span class="mono def">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</span></details></td></tr>`).join("")}</table>`
       :`<div class="empty">아직 없음</div>`}
     ${open.length?`<div style="margin-top:12px"><b>검토 전 코멘트 ${open.length}</b>${open.map(cmt).join("")}</div>`:""}
     <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px">글로 코멘트 추가 · 코파일럿 답 읽기</summary>
@@ -2307,6 +2307,9 @@ async function renderTwin(m) {
       : `<div class="panel" id="twdrop0" style="border:2px dashed var(--blue);text-align:center;padding:22px"><h2 style="margin-bottom:6px">먼저 배관 3D 모델을 올리세요</h2>
         <p class="xnote">배관팀이 준 3D 파일 (Three.js <b>.html</b>). 여기에 끌어다 놓거나 버튼을 누르세요. STEP 2 '입력 · 추출'에서 올려도 같습니다.</p>
         <label class="btn" style="margin-top:8px">3D 파일 선택 (.html)<input type="file" accept=".html,.htm" class="twup0" style="display:none"></label></div>`}
+    <div class="panel" style="padding:10px 16px;font-size:13px;line-height:1.7"><b>내보내는 것은 두 가지</b><br>
+      ① 작업 중 → <b>코파일럿 zip</b> (1 보내기, 판마다 새로) - 회사 코파일럿에 줌. 지금까지 쌓인 규칙(프로토콜)이 안에 들어 있음<br>
+      ② 끝나면 → <b>제출 zip</b> (✓ 완성 · 제출, 한 번) - 설계실에 냄. 표준 7종 + 최종 3D + 근거가 가이드 구조로 들어 있음</div>
     <div class="panel" id="lpbox" style="border-top:4px solid var(--blue)"><h2>3D 만들기</h2><div class="empty">불러오는 중…</div></div>
     <details id="twmore" ${S.twMore?"open":""}><summary style="cursor:pointer;margin:6px 0 12px;font-weight:600">자세히 (Seed · 주문 · 좌표 맞춤 · 랙/충돌 · AI 리뷰 · 인계 세트 · 기대값 잠금)</summary>
     ${d.model&&od?orderBox(od, d):""}
@@ -2346,14 +2349,13 @@ async function renderTwin(m) {
     </details>
   </div>
   <div class="side"><div class="panel" style="font-size:12.5px;line-height:1.6"><b>표준 인계 7종 (회사 가이드 T1-CI)</b>
-    ${(() => { const v = d.seven; if (!v) return `<div class="empty" style="margin:8px 0">아직 없음 - '1 보내기'에서 판을 만들면 생깁니다</div>
-        ${d.model?`<button class="btn sm line" id="svremake">지금 기준으로 7종 만들기</button>`:""}`;
-      const old = v.old_version || v.changed;
+    ${(() => { const v = d.seven; if (!v) return `<div class="empty" style="margin:8px 0">아직 없음 - '1 보내기'에서 판을 만들면 생깁니다</div>`;
+      const old = v.old_version;
       return `<div style="margin:8px 0;padding:8px 10px;border:1px solid ${old?"#e0a400":"#16a34a"};background:${old?"#fff8e1":"#f0fdf4"}">
-        <div>마지막 7종: <b>pid_io ${esc(v.version)}</b> · ${esc(v.made_at)} · scope ${esc(v.scope_rev)} · rule ${esc(v.rule_rev)}</div>
-        ${old?`<div style="color:#b45309;margin-top:2px"><b>옛 ${v.old_version?`버전 (지금 프로그램 ${esc(v.now)})`:"설정 (만든 뒤 설정 · 결정이 바뀜)"}</b> - 다시 만들면 최신이 됩니다</div>`:`<div style="color:#15803d;margin-top:2px">✓ 지금 프로그램 · 설정 기준</div>`}
-        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn sm" href="/api/${P("loop/seven")}">7종 받기 (zip)</a>
-          <button class="btn sm ${old?"":"line"}" id="svremake" title="판 번호는 그대로, 7종만 지금 프로그램 · 설정으로 다시 만듭니다 (코멘트 루프는 그대로)">지금 기준으로 다시 만들기</button></div></div>`; })()}
+        <div>${v.round!=null?`<b>${v.round}판</b>의 `:""}7종: pid_io ${esc(v.version)} · ${esc(v.made_at)} · scope ${esc(v.scope_rev)} · rule ${esc(v.rule_rev)}</div>
+        ${old?`<div style="color:#b45309;margin-top:2px"><b>옛 버전 (지금 프로그램 ${esc(v.now)})</b> - 새 판을 만들면 최신 7종이 됩니다 (1 보내기 / 고급의 '바로 만들기')</div>`
+          :`<div style="color:#15803d;margin-top:2px">✓ 지금 프로그램 기준</div>`}
+        <div class="def" style="margin-top:4px">7종은 따로 받지 않고 <b>제출 zip</b> 안에 들어갑니다.</div></div>`; })()}
     ${files.map(([n,x])=>`<div style="margin-top:6px"><span class="mono" style="font-size:12px">${n}</span><br><span style="color:var(--sub)">${x}</span></div>`).join("")}
     <div style="margin-top:10px"><b>+ 보강 모델 실파일</b> (SUPPLEMENTED_MODEL)<br><span style="color:var(--sub)">원본 HTML + 계장 레이어. 레이어 패널 '계장 (pid_io)', 객체 클릭 = 속성, '계장 찾기' 칸</span></div>
     <div style="margin-top:6px"><b>+ 구조화 모델 데이터</b> (STRUCTURED_MODEL_DATA, DELTA records)</div>
@@ -2398,9 +2400,7 @@ async function renderTwin(m) {
       toast(`AI 리뷰 읽음 · 확인 ${r.checked.length} · 새 지적 ${r.added.length}${r.errors.length?` · 오류 ${r.errors.length}`:""}`); renderTwin(m); } catch(e) { toast(e.message, true); } };
   if ($("#twmk")) $("#twmk").onclick = () => loopMake(m);
   if ($("#twseed")) $("#twseed").onclick = () => seedTool(d, m);
-  if ($("#svremake")) $("#svremake").onclick = async () => { const bt = $("#svremake"); bt.disabled = true; bt.textContent = "만드는 중…";
-    try { const r = await post(P("loop/seven"), {}); toast(`7종을 다시 만들었습니다 (pid_io ${r.seven.version} · ${r.seven.made_at})`); renderTwin(m); }
-    catch(e) { toast(e.message, true); bt.disabled = false; bt.textContent = "지금 기준으로 다시 만들기"; } };
+
 }
 
 api("font").then(f => { const k = Object.keys(f.found||{}); $("#fontst").innerHTML = k.length
