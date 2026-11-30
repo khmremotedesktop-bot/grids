@@ -550,8 +550,12 @@ function seedTool(d, m) {
   ov.innerHTML = `<div class="panel" style="flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">3D 읽기 · 좌표 맞추기</b>
       <span style="display:flex;gap:6px"><button class="btn sm" id="sdscan">① 3D에서 장비 · 랙 읽기</button><button class="btn sm line" id="sdclose">닫기</button></span></div>
+    <div style="font-size:12.5px;background:var(--bg2,#f4f6f8);padding:8px 10px;line-height:1.6"><b>이건 왜 하나요?</b> 계장(JB · 트레이)은 PLOT 위에서 정해지고, 3D에는 3D 좌표로 그려야 합니다. 그래서 <b>PLOT 좌표 ↔ 3D 좌표를 맞추는 식</b>이 필요합니다.
+      보통은 PLOT과 3D에서 <b>같은 장비 이름</b>을 찾아 자동으로 맞춥니다.
+      ${d.fit && d.fit.anchors >= 2 ? `<br><b style="color:#15803d">✓ 지금 자동으로 맞춰져 있습니다</b> (장비 ${d.fit.anchors}개 기준 · 오차 중앙 ${d.fit.median_m} m, 최대 ${d.fit.max_m} m) - <b>아무것도 안 해도 됩니다.</b> 다른 프로젝트 3D처럼 장비 이름을 못 읽을 때만 아래를 쓰세요.`
+        : `<br><b style="color:#b45309">⚠ 자동으로 맞출 장비가 부족합니다</b> - ①로 3D에서 읽거나, 안 되면 ②로 직접 찍어 주세요.`}</div>
     <div id="sdmsg" class="def" style="font-size:12.5px">배관 3D가 열리면 ①을 누르세요. 물체 이름 · userData에 장비 태그와 랙 표시가 있으면 자동으로 읽습니다. 못 읽으면 ②처럼 직접 찍으세요.</div>
-    <div style="font-size:12.5px"><b>② 직접 찍기</b>: 왼쪽 PLOT에서 장비를 <b>클릭</b> → 오른쪽 3D에서 같은 장비를 <b>더블클릭</b>. 2~3개면 됩니다 (서로 멀리 떨어진 장비로).
+    <div style="font-size:12.5px"><b>② 직접 찍기</b>: 왼쪽 PLOT에서 장비를 <b>클릭</b> → 오른쪽 3D에서 같은 장비를 <b>한 번 클릭</b> (돌리기 · 이동은 끌기로 그대로 됩니다). 2~3개면 됩니다 (서로 멀리 떨어진 장비로).
       <span id="sdpairs"></span> <button class="btn sm" id="sdsave" disabled>짝 저장</button></div>
     <div style="flex:1;display:flex;gap:8px;min-height:0">
       <div style="flex:1;overflow:auto;border:1px solid var(--line-l);position:relative" id="sdplotw"><img id="sdplot" src="/api/${P("plot_png")}" style="display:block;max-width:none;cursor:crosshair"></div>
@@ -565,7 +569,7 @@ function seedTool(d, m) {
   const redraw = () => { wrap.querySelectorAll(".sddot").forEach(e => e.remove());
     const k = img.clientWidth / (d.plot_size ? d.plot_size[0] : img.naturalWidth);
     pairs.forEach((a, i) => dot(a.plot[0] * k, a.plot[1] * k, `${i+1}${a.tag?" "+a.tag:""}`, "#16a34a"));
-    if (pend) dot(pend[0] * k, pend[1] * k, "3D에서 더블클릭", "#dc2626");
+    if (pend) dot(pend[0] * k, pend[1] * k, "3D에서 같은 장비 클릭", "#dc2626");
     ov.querySelector("#sdpairs").textContent = pairs.length ? `짝 ${pairs.length}개` : ""; ov.querySelector("#sdsave").disabled = pairs.length < 2; };
   img.onclick = e => { const k = (d.plot_size ? d.plot_size[0] : img.naturalWidth) / img.clientWidth; pend = [+(e.offsetX * k).toFixed(1), +(e.offsetY * k).toFixed(1)]; redraw(); };
   const onMsg = ev => { const x = ev.data || {}; if (x.pidio === "ready") msg("배관 3D가 열렸습니다. ①을 누르거나 ②로 직접 찍으세요.");
@@ -2307,7 +2311,7 @@ async function renderTwin(m) {
       ${b?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12.5px">
         <span class="chip ${b.attach==="정밀"?"g":b.attach==="기본"?"b":"r"}" title="정밀 = 레이어 목록 · 팝업 · 단면까지 같이 / 기본 = 구조가 달라도 장면만 찾아 붙임(우리 패널) / 불가 = Three.js 아님">연결: ${esc(b.attach||"-")}</span>
         <span class="chip">장비 · 랙 읽은 곳: ${esc(b.source||"없음")}</span>${b.manual?`<span class="chip b">직접 찍은 짝 ${b.manual}</span>`:""}
-        <button class="btn sm" id="twseed">3D 읽기 · 좌표 맞추기</button><a class="btn sm line" href="/api/${P("twin/promise")}">배관팀 약속서 받기</a></div>`:""}
+        <button class="btn sm ${f&&f.anchors>=2?"line":""}" id="twseed" title="PLOT 좌표 ↔ 3D 좌표 맞추기. 자동으로 맞춰져 있으면 안 해도 됩니다">3D 읽기 · 좌표 맞추기${f&&f.anchors>=2?" (자동 완료 - 필요할 때만)":""}</button><a class="btn sm line" href="/api/${P("twin/promise")}">배관팀 약속서 받기</a></div>`:""}
       ${d.error?`<p style="color:var(--red)">${esc(d.error)}</p>`:""}</div>
     ${f?`<div class="panel"><h2>2. 좌표 맞춤 (자동)</h2>
       <p class="xnote">같은 장비 태그 ${f.anchors}개와 랙 중심선 ${f.rack_anchors}개로 PLOT 좌표(pt)를 모델 좌표(m)로 맞췄습니다. 두 PLOT 리비전이 달라 수 m 차이는 정상입니다. 랙 위 트레이는 모델 랙 중심선·케이블 단 EL에 붙입니다.</p>
