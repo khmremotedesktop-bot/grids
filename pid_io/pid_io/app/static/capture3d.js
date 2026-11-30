@@ -42,6 +42,33 @@
   paint();
   document.body.append(bt);
 
+  // ---- v13.13 지난 판 코멘트: 이번 3D에서 고쳐졌나요? (반영 여부 확인)
+  const prev = CFG.prev || [];
+  if (prev.length) {
+    const pv = H("div", { id: "pcap-prev" });
+    Object.assign(pv.style, { position: "fixed", left: "16px", bottom: "16px", zIndex: 2147483000, width: "330px", maxHeight: "60vh", overflow: "auto",
+      background: "rgba(15,23,42,.94)", color: "#e6eefc", border: "1px solid #f59e0b", borderRadius: "10px", padding: "10px", font: "13px system-ui,sans-serif" });
+    const by = () => { try { return localStorage.getItem("pidio_by") || ""; } catch (e) { return ""; } };
+    const draw = () => {
+      const left = prev.filter(x => !x.done);
+      pv.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#fbbf24">지난 판 코멘트 ${left.length}개 - 고쳐졌나요?</b><button type="button" id="pv-min" style="background:none;border:0;color:#e6eefc;cursor:pointer;font-size:16px">–</button></div>` +
+        (left.length ? left.map(x => `<div style="border-top:1px solid #334155;margin-top:8px;padding-top:8px">
+          ${x.img ? `<img src="${x.img}" style="width:100%;border-radius:6px;cursor:zoom-in" onclick="window.open(this.src)">` : ""}
+          <div style="margin:4px 0">${x.again ? '<b style="color:#fca5a5">지난번에도 안 고쳐짐 · </b>' : ""}"${(x.text || "").replace(/</g, "&lt;")}"${x.target ? ` <span style="opacity:.7">(${x.target.replace(/</g, "&lt;")})</span>` : ""}</div>
+          <button type="button" data-ok="${x.id}" style="background:#065f46;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">✓ 고쳐짐</button>
+          <button type="button" data-no="${x.id}" style="background:#7f1d1d;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">✗ 안 고쳐짐</button></div>`).join("")
+          : `<div style="margin-top:8px">다 확인했습니다. 안 고쳐진 것은 다음 판 프롬프트에서 강조됩니다.</div>`);
+      pv.querySelector("#pv-min").onclick = () => { const b = [...pv.children].slice(1); const hid = b[0] && b[0].style.display === "none"; b.forEach(e => e.style.display = hid ? "" : "none"); };
+      pv.querySelectorAll("[data-ok],[data-no]").forEach(b => b.onclick = async () => {
+        const id = b.dataset.ok || b.dataset.no, ok = !!b.dataset.ok;
+        try { const r = await fetch(CFG.api + "/loop/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, round: CFG.round, ok, by: by() }) });
+          if (!r.ok) throw new Error(r.status); prev.find(x => x.id === id).done = true; draw(); } catch (e) { alert("저장 실패: " + e.message); }
+      });
+    };
+    draw();
+    document.body.append(pv);
+  }
+
   function grab() {
     const cs = [...document.querySelectorAll("canvas")].filter(c => c.width * c.height > 0);
     if (!cs.length) return null;

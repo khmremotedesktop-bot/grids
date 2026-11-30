@@ -1423,6 +1423,43 @@ def loop_make(name: str, seven_only: bool = False):
     return {**rd, "files": [od.name]}
 
 
+def loop_finalize(name: str, n: int):
+    """완성: the company AI 3D of round n + 7종 + Base 요약 + 3D 검토 기록 + 공통 프로토콜 -> output/ISSUED/3D제출_<n>판_<date>/ + zip."""
+    import zipfile
+    from .. import loop3d as LP
+    d = pdir(name)
+    rs = LP.rounds(d)
+    rd = next((x for x in rs if x["round"] == n), None)
+    if not rd:
+        raise ValueError("판이 없습니다")
+    if not rd.get("ai3d"):
+        raise ValueError(f"{n}판에 회사 AI 3D가 없습니다 - 먼저 올리세요")
+    pk = _loop_pkg(name, rd)
+    od = d / "output" / "ISSUED" / f"3D제출_{n}판_{time.strftime('%Y%m%d_%H%M')}"
+    od.mkdir(parents=True, exist_ok=True)
+    final3d = f"{name}_3D_최종_{n}판.html"
+    shutil.copy2(pk / "model" / rd["ai3d"], od / final3d)
+    for f in LP.FINAL_FILES:
+        if (pk / f).exists():
+            shutil.copy2(pk / f, od / f)
+    for f in ("COMMON_PROTOCOL.md", "COMMON_PROTOCOL.json"):
+        if (pk / "evidence" / f).exists():
+            shutil.copy2(pk / "evidence" / f, od / f)
+    for x in rs:
+        x.pop("final", None)
+    rel = od.relative_to(d)
+    rd["final"] = {"at": time.strftime("%Y-%m-%d %H:%M"), "dir": str(rel), "html": final3d}
+    (od / "3D_검토기록.html").write_text(LP.review_log_html(name, rs, LP.load_rules(d)["comments"], d, n), encoding="utf-8")
+    z = od / f"{name}_3D제출_{n}판.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(od.iterdir()):
+            if f.is_file() and f.suffix != ".zip":
+                zf.write(f, f.name)
+    rd["final"]["zip"] = str(z.relative_to(d))
+    LP.save_rounds(d, rs)
+    return loop_view(name)
+
+
 def loop_attach_ai(name: str, n: int, fname: str, data: bytes):
     from .. import loop3d as LP
     d = pdir(name)
@@ -1440,6 +1477,7 @@ def loop_attach_ai(name: str, n: int, fname: str, data: bytes):
     (pk / rd["zip"]).unlink(missing_ok=True)
     LP.make_zip(pk, n, "_7종" in rd["zip"])
     rd["ai3d"] = info["file"]
+    rd["reviewed"] = False
     LP.save_rounds(d, rs)
     return loop_view(name)
 
@@ -2473,8 +2511,12 @@ class H(BaseHTTPRequestHandler):
                     if not f.exists():
                         return self._send(404, {"error": "not found"})
                     from urllib.parse import quote as _q
+                    cm_ = LP.load_rules(pdir(name))["comments"]
                     cfg = {"api": "/api/p/" + _q(name), "round": n, "file": f.name,
-                           "count": sum(1 for c in LP.load_rules(pdir(name))["comments"] if c.get("src") == "capture")}
+                           "count": sum(1 for c in cm_ if c.get("src") == "capture" and c.get("round") == n),
+                           "prev": [{"id": c["id"], "text": c["text"], "rule": c.get("rule_text"), "target": c.get("target", ""),
+                                     "img": f"/api/p/{_q(name)}/loop/cimg?id={c['id']}" if c.get("image") else "", "again": LP.not_kept(c) is not None}
+                                    for c in LP.to_verify(cm_, n)] if q.get("f", ["ai3d"])[0] == "ai3d" else []}
                     return self._send(200, LP.with_capture(f.read_text(encoding="utf-8"), cfg), "text/html; charset=utf-8")
                 if sub == "capture" and method == "POST":
                     import base64
@@ -2489,7 +2531,53 @@ class H(BaseHTTPRequestHandler):
                     dd_ = LP.comment_update(pdir(name), {"add": {"text": b.get("text", ""), "target": b.get("target", ""), "kind": b.get("kind", "PROMPT"),
                                                                  "scope": b.get("scope", "프로젝트"), "by": b.get("by", ""), "round": b.get("round"),
                                                                  "src": "capture", "image": f"review/comments/{cid}.jpg", "file": b.get("file", "")}})
-                    return self._send(200, {"id": dd_["comments"][-1]["id"], "count": sum(1 for c in dd_["comments"] if c.get("src") == "capture")})
+                    return self._send(200, {"id": dd_["comments"][-1]["id"],
+                                            "count": sum(1 for c in dd_["comments"] if c.get("src") == "capture" and c.get("round") == b.get("round"))})
+                if sub == "verify" and method == "POST":     # v13.13 지난 판 코멘트: 고쳐짐 / 안 고쳐짐
+                    b = self._json()
+                    c_ = LP.set_check(pdir(name), b["id"], int(b["round"]), bool(b.get("ok")), b.get("by", ""))
+                    return self._send(200, {"ok": True, "id": c_["id"]})
+                if sub == "reviewed" and method == "POST":   # 2단계 '다 봤음'
+                    b = self._json()
+                    rs_ = LP.rounds(pdir(name))
+                    rd = next((x for x in rs_ if x["round"] == int(b["round"])), None)
+                    if not rd:
+                        raise ValueError("판이 없습니다")
+                    rd["reviewed"] = bool(b.get("value", True))
+                    if b.get("unfinal"):
+                        rd.pop("final", None)
+                    LP.save_rounds(pdir(name), rs_)
+                    return self._send(200, loop_view(name))
+                if sub == "apply" and method == "POST":      # 3단계 '반영하고 다음 판' (체크한 것 반영, 뺀 것 나중에)
+                    b = self._json()
+                    for it in b.get("items") or []:
+                        upd = {"id": it["id"], "scope": it.get("scope") or "프로젝트"}
+                        if it.get("take"):
+                            upd["approve"] = True
+                        else:
+                            upd["hold"] = True
+                        LP.comment_update(pdir(name), upd)
+                        dd_ = LP.load_rules(pdir(name))
+                        c_ = next((x for x in dd_["comments"] if x["id"] == it["id"]), None)
+                        if it.get("take") and c_ and c_.get("scope") == "공통" and not c_.get("common_id") and c_.get("rule_id"):
+                            from .. import orders as OR
+                            cm = OR.add_common_rule(HOME, c_["rule_text"], c_["computer_text"], c_["maintenance_text"], c_["text"], "comment", c_.get("approved_by", ""))
+                            c_["common_id"] = cm["rules"][-1]["id"]
+                            LP.save_rules(pdir(name), dd_)
+                    return self._send(200, loop_make(name, False))
+                if sub == "finalize" and method == "POST":
+                    return self._send(200, loop_finalize(name, int(self._json()["round"])))
+                if sub == "reviewlog":
+                    rs_ = LP.rounds(pdir(name))
+                    fin = next((x["round"] for x in rs_ if x.get("final")), None)
+                    return self._send(200, LP.review_log_html(name, rs_, LP.load_rules(pdir(name))["comments"], pdir(name), fin), "text/html; charset=utf-8")
+                if sub == "final":
+                    rd = next((x for x in LP.rounds(pdir(name)) if x.get("final")), None)
+                    f = pdir(name) / rd["final"]["zip"] if rd else None
+                    if not f or not f.exists():
+                        return self._send(404, {"error": "not found"})
+                    from urllib.parse import quote as _q
+                    return self._send(200, f.read_bytes(), "application/zip", {"Content-Disposition": f"attachment; filename*=UTF-8''{_q(f.name)}"})
                 if sub == "cimg":
                     c_ = next((x for x in LP.load_rules(pdir(name))["comments"] if x["id"] == q.get("id", [""])[0]), None)
                     f = pdir(name) / c_["image"] if c_ and c_.get("image") else None
