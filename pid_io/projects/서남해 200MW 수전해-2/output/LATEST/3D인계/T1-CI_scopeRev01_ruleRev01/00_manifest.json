@@ -6,7 +6,7 @@
  "instruction_rev": "R9-G6",
  "scope_rev": "01",
  "rule_rev": "01",
- "model_rev": "02",
+ "model_rev": "03",
  "status": "DRAFT_NOT_READY",
  "scope_approval": {
   "by": null,
@@ -346,7 +346,7 @@
   "tool": "pid_io",
   "version": "v13.3",
   "project": "서남해 200MW 수전해-2",
-  "made_at": "2026-11-27T12:15:29+09:00",
+  "made_at": "2026-11-30T00:13:42+09:00",
   "pid_io_check": "pid_io audit NG 0 · HOLD 2"
  }
 }

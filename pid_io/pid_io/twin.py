@@ -496,7 +496,7 @@ INJECT = r"""
 {
   const INST = __INST__;
   const DEF = [['inst_tray', '계장 · 트레이 / 트렌치'], ['inst_cable', '계장 · 케이블'], ['inst_jb', '계장 · JB'],
-               ['inst_instr', '계장 · 계기'], ['inst_support', '계장 · 서포트 / 조인트']];
+               ['inst_support', '계장 · 서포트']];          // v13.10: these 4 only (instruments / rooms / centre lines are not drawn)
   const hd = document.createElement('div'); hd.className = 'row'; hd.innerHTML = '<b style="color:#fbbf24;margin-top:6px">계장 (pid_io)</b>'; layerBox.appendChild(hd);
   for (const [k, txt] of DEF) {
     const g = new THREE.Group(); g.name = k; scene.add(g); G[k] = g;
@@ -526,10 +526,6 @@ INJECT = r"""
   M.conc = mat(0x9ca3af, { metal: 0, rough: 0.95, side: THREE.DoubleSide });
   M.cover = mat(0x6b7280, { metal: 0.2, rough: 0.7, transparent: true, opacity: 0.35, depthWrite: false });
   M.perf = mat(0x7dd3fc, { metal: 0.6, rough: 0.4, side: THREE.DoubleSide });
-  const G2 = new THREE.Group(); G2.name = 'inst_cpath'; G2.visible = false; scene.add(G2); G.inst_cpath = G2;
-  { const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = '<input type="checkbox" id="ly_inst_cpath"><label for="ly_inst_cpath">계장 · 간선 케이블 중심선 (경로)</label>';
-    layerBox.appendChild(row); row.querySelector('input').addEventListener('change', ev => { G2.visible = ev.target.checked; }); }
   function basis(dir) {                                   // across, up, along for a run in direction dir
     const d = dir.clone().normalize(); let ac = new THREE.Vector3().crossVectors(d, Y0);
     if (ac.lengthSq() < 1e-6) ac = new THREE.Vector3(1, 0, 0); ac.normalize();
@@ -565,15 +561,10 @@ INJECT = r"""
       const cv = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.05, len), M.cover); cv.position.copy(P0(0, depth + 0.025)); cv.quaternion.copy(F.q);
       G.inst_tray.add(cv);
     } else {
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n; i++) {                                  // v13.10 simple and visible from afar: floor plate 30 mm + side walls 50 mm
         const y = i * pitch;
-        for (const sx of [-1, 1]) {                                   // C-rail: web + top / bottom flange (lips inward)
-          parts.push([0.004, h, len, P0(sx * w / 2, y + h / 2), F.q]);
-          parts.push([0.03, 0.004, len, P0(sx * (w / 2 - 0.015), y + h), F.q]);
-          parts.push([0.03, 0.004, len, P0(sx * (w / 2 - 0.015), y + 0.002), F.q]);
-        }
-        const nr = Math.max(1, Math.floor(len / 0.3));               // rungs @300 mm
-        for (let k = 0; k < nr; k++) parts.push([w, 0.02, 0.04, P0(0, y + 0.012, (k + 0.5) / nr), F.q]);
+        parts.push([w + 0.1, 0.03, len, P0(0, y + 0.015), F.q]);
+        for (const sx of [-1, 1]) parts.push([0.05, h, len, P0(sx * (w / 2 + 0.025), y + h / 2), F.q]);
       }
       const o = merged(parts, t.kind === 'ladder_on_rack' ? M.lad : M.ladAg); G.inst_tray.add(o); pick(o, '트레이', t);
     }
@@ -581,7 +572,7 @@ INJECT = r"""
     const byM = new Map();
     for (const [no, tier, x, y, od] of t.lay || []) {
       const c = kindOf[no], m = c && c.kind === '통신' ? M.comm : M.multi;
-      if (!byM.has(m)) byM.set(m, []); byM.get(m).push([x, y + (tier - 1) * pitch + (ug ? 0 : 0.022), od]);
+      if (!byM.has(m)) byM.set(m, []); byM.get(m).push([x, y + (tier - 1) * pitch + (ug ? 0 : 0.03), od]);
     }
     const qc = new THREE.Quaternion().setFromUnitVectors(Y0, F.d), mx = new THREE.Matrix4();
     for (const [m, arr] of byM) {
@@ -590,23 +581,13 @@ INJECT = r"""
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); G.inst_cable.add(im); pick(im, '트레이', t);
     }
   }
-  for (const c of INST.cables) {          // branch cables in full; trunk cables: risers only (the tray part is laid above)
-    const m = c.kind === '분기' ? M.branch : c.kind === '통신' ? M.comm : M.multi, r = Math.max(0.006, (c.od || 15) / 2000);
+  for (const c of INST.cables) {          // trunk cables: risers only (the tray part is laid above); branch cables are not drawn
+    if (c.kind === '분기') continue;
+    const m = c.kind === '통신' ? M.comm : M.multi, r = Math.max(0.006, (c.od || 15) / 2000);
     for (let i = 1; i < c.path.length; i++) {
       const a = c.path[i - 1], b = c.path[i], vert = Math.abs(a[1] - b[1]) > 0.05 && Math.abs(a[0] - b[0]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05;
-      if (c.kind === '분기' || vert) bar(a, b, r * 2, r * 2, m, G.inst_cable, '케이블', c);
-      if (c.kind !== '분기') bar(a, b, r * 2, r * 2, m, G2, '케이블', c);
+      if (vert) bar(a, b, r * 2, r * 2, m, G.inst_cable, '케이블', c);
     }
-  }
-  for (const x of INST.perforated || []) {  // perforated channel under the branch cable
-    const parts = [];
-    for (let i = 1; i < x.path.length; i++) {
-      const A = V(x.path[i - 1]), B = V(x.path[i]), len = A.distanceTo(B); if (len < 0.05) continue;
-      const F = basis(B.clone().sub(A)), C = at(A, B, 0.5).add(F.up.clone().multiplyScalar(-0.012));
-      parts.push([x.w, 0.002, len, C, F.q]);
-      for (const sx of [-1, 1]) parts.push([0.002, 0.05, len, C.clone().add(F.ac.clone().multiplyScalar(sx * x.w / 2)).add(F.up.clone().multiplyScalar(0.025)), F.q]);
-    }
-    if (parts.length) { const o = merged(parts, M.perf); G.inst_tray.add(o); pick(o, 'Perforated', x); }
   }
   // ---- vertical section (Section view): cut across a tray, or at an X / Z position; combines with the base Y section
   const VS = { on: false, axis: 'x', pos: 0, flip: false, tray: null };
@@ -656,7 +637,7 @@ INJECT = r"""
     for (const [no, tier, x, y, od] of t.lay || []) {
       const c = kindOf[no], m = capM[(c && c.kind === '통신' ? M.comm : M.multi).uuid], r = od / 2000;
       const o = new THREE.Mesh(capG, m); o.scale.set(r, r, 1); o.quaternion.copy(q);
-      o.position.copy(C).add(F.ac.clone().multiplyScalar(x - t.w / 2)).add(F.up.clone().multiplyScalar(y + (tier - 1) * pitch + (ug ? 0 : 0.022)));
+      o.position.copy(C).add(F.ac.clone().multiplyScalar(x - t.w / 2)).add(F.up.clone().multiplyScalar(y + (tier - 1) * pitch + (ug ? 0 : 0.03)));
       CAPS.add(o);
     }
   }
@@ -680,31 +661,27 @@ INJECT = r"""
               : `<rect x="${X(0)}" y="${Yp(y) - 3}" width="${w * S}" height="3" fill="#38bdf8"/><rect x="${X(0) - 2}" y="${Yp(y + h)}" width="2" height="${h * S}" fill="#38bdf8"/><rect x="${X(w)}" y="${Yp(y + h)}" width="2" height="${h * S}" fill="#38bdf8"/>`; }
     if (ug) g += `<rect x="${X(0) - 6}" y="${Yp(H)}" width="6" height="${H * S + 3}" fill="#9ca3af"/><rect x="${X(w)}" y="${Yp(H)}" width="6" height="${H * S + 3}" fill="#9ca3af"/>`;
     lay.forEach(([no, tier, x, y, od], k) => { const c = kindOf[no], col = c && c.kind === '통신' ? '#f472b6' : '#c084fc';
-      const cy = (tier - 1) * pitch + y + (ug ? 0 : 0.02), r = Math.max(1.5, od / 2000 * S);
+      const cy = (tier - 1) * pitch + y + (ug ? 0 : 0.03), r = Math.max(1.5, od / 2000 * S);
       g += `<circle cx="${X(x)}" cy="${Yp(cy)}" r="${r}" fill="${col}" stroke="#1e1b4b" stroke-width=".6"><title>${k + 1}. ${esc(no)} · OD ${od} mm</title></circle>`;
       if (r > 5) g += `<text x="${X(x)}" y="${Yp(cy) + 3}" font-size="8" text-anchor="middle" fill="#111">${k + 1}</text>`; });
     return `<svg width="${PW}" height="${PH}" style="background:rgba(255,255,255,.92);border-radius:6px;display:block;margin:6px 0">${g}</svg>`;
   }
   for (const j of INST.jbs) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.35), M.jb); o.position.copy(V(j.p)); G.inst_jb.add(o); pick(o, 'JB', j); }
-  const sg = new THREE.SphereGeometry(0.28, 12, 8);
-  for (const x of INST.instruments) { const o = new THREE.Mesh(sg, x.est ? M.est : M.inst); o.position.copy(V(x.p)); G.inst_instr.add(o); pick(o, '계기', x); }
   for (const x of INST.supports) {
     const p = V(x.p);
     if (x.base === 0) { const h = Math.max(0.3, p.y); const o = new THREE.Mesh(new THREE.BoxGeometry(0.12, h, 0.12), M.post); o.position.set(p.x, h / 2, p.z); G.inst_support.add(o); pick(o, '서포트', x); }
-    else if (x.type === 'RC') { const o = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.15), M.clamp); o.position.copy(p); G.inst_support.add(o); pick(o, '서포트', x); }
-    else if (x.type === 'UB' || x.type === 'UM' || x.type === 'UP') { const o = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.05), M.clamp); o.position.copy(p); G.inst_support.add(o); pick(o, '서포트', x); }
+    else if (x.type === 'UB' || x.type === 'UM' || x.type === 'UP') { const o = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.1), M.clamp); o.position.copy(p); G.inst_support.add(o); pick(o, '서포트', x); }
     else { const o = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.6, 0.15), M.rack); o.position.set(p.x, p.y + 0.3, p.z); G.inst_support.add(o); pick(o, '서포트', x); }
   }
   for (const j of INST.joints) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), M.joint); o.position.copy(V(j.p)); G.inst_support.add(o); pick(o, '익스펜션 조인트', j); }
-  for (const r of INST.rooms) { const o = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), M.room); o.position.copy(V(r.p)).add(new THREE.Vector3(0, 1.5, 0)); G.inst_jb.add(o); pick(o, '룸', r); }
   // 계장 찾기: tag / JB / cable / tray / support number -> fly there and open the properties
   const FINDX = [];
   const reg = (cat, d, p) => FINDX.push({ id: String(d.id).toUpperCase(), cat, d, p });
-  INST.instruments.forEach(x => reg('계기', x, x.p)); INST.jbs.forEach(x => reg('JB', x, x.p));
+  INST.jbs.forEach(x => reg('JB', x, x.p));
   INST.trays.forEach(x => reg('트레이', x, [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2, (x.a[2] + x.b[2]) / 2]));
   INST.cables.forEach(x => reg('케이블', x, x.path[Math.floor(x.path.length / 2)])); INST.supports.forEach(x => reg('서포트', x, x.p));
   const fr = document.createElement('div'); fr.className = 'row';
-  fr.innerHTML = '<input id="instFind" placeholder="계장 찾기: 태그 / JB / 트레이 / 케이블" style="flex:1;min-width:0;background:rgba(0,0,0,.25);color:#e6eefc;border:1px solid rgba(125,211,252,.35);border-radius:8px;padding:4px 7px;font:inherit">';
+  fr.innerHTML = '<input id="instFind" placeholder="계장 찾기: JB / 트레이 / 케이블 번호" style="flex:1;min-width:0;background:rgba(0,0,0,.25);color:#e6eefc;border:1px solid rgba(125,211,252,.35);border-radius:8px;padding:4px 7px;font:inherit">';
   layerBox.insertBefore(fr, hd.nextSibling);
   const goFind = q => { q = q.trim().toUpperCase(); if (!q) return; const h = FINDX.find(x => x.id === q) || FINDX.find(x => x.id.includes(q));
     if (!h) { fr.title = '없음'; return; } focusOn(V(h.p), 28); showPopup('inst', { cat: h.cat, ...h.d }); };
@@ -741,6 +718,8 @@ def build_html(base_path: Path, inst: dict) -> str:
     if i < 0:
         raise ValueError("3D 모델에 <script type=\"module\">이 없습니다 (Three.js 모듈 형식이 아님)")
     j = s.find("</script>", i)
+    from .loop3d import thin_points                     # v13.10: the picture shows representative supports only
+    inst = {**inst, "supports": thin_points(inst.get("supports") or [], lambda x: x["p"], lambda x: x.get("type"))}
     block = INJECT.replace("__INST__", json.dumps(inst, ensure_ascii=False, separators=(",", ":")))
     out = s[:j] + block + s[j:]
     return out.replace("<title>", "<title>[계장 보강] ", 1)
@@ -864,7 +843,7 @@ def standard_files(outdir: Path, project: str, version: str, base: dict, base_pa
         "applied_scope": "계장 개략 물량·배치 (계기·JB·케이블·트레이·트렌치·서포트)",
         "SUPPLEMENTED_MODEL": {"file": model_file.name, "sha256": _sha(model_file), "bytes": model_file.stat().st_size,
                                "how": "base HTML unchanged + one block appended to its module script (layers 계장 · ...)",
-                               "layers": ["inst_tray", "inst_cable", "inst_jb", "inst_instr", "inst_support"]},
+                               "layers": ["inst_tray", "inst_cable", "inst_jb", "inst_support"]},
         "STRUCTURED_MODEL_DATA": {"file": data_file.name, "sha256": _sha(data_file), "kind": "FULL"},
         "changes": inst["counts"], "clash": {"other": inst.get("other"), "moves": inst.get("moves") or []}, "transform": {k: tf[k] for k in ("s", "tx", "tz", "anchors", "rack_anchors", "median_m", "max_m", "formula")},
         "verification": check_summary})

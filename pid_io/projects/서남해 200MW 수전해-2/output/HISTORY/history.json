@@ -174,5 +174,21 @@
   "fid": "e02489392f98",
   "state": "399d1ad1577a",
   "sha256": "e5ab34f6c7011febab0b6cf1101dce3fcc8a80d8c38d3cba010ec2bd8129c453"
+ },
+ {
+  "kind": "twin",
+  "file": "HISTORY/3D인계_20261130_0013",
+  "at": "2026-11-30 00:13",
+  "fid": "941e090ffc95",
+  "state": "399d1ad1577a",
+  "sha256": ""
+ },
+ {
+  "kind": "index",
+  "file": "HISTORY/Instrument_Index_서남해 200MW 수전해-2_20261130_0018.xlsx",
+  "at": "2026-11-30 00:18",
+  "fid": "0e22be41ea11",
+  "state": "399d1ad1577a",
+  "sha256": "d570a399fb51abd06bb27ed6f8feca36f17c180d84f7f917ead0f73de4accfd6"
  }
 ]
