@@ -35,8 +35,24 @@ from ..extract import load_protocol
 from ..pipeline import ORIGINS, PROTO, apply_overrides, compute, impact, load_extract, run_extract, summarize
 
 STATIC = Path(__file__).resolve().parent / "static"
-HOME = Path(os.environ.get("PID_IO_HOME", Path.cwd() / "projects")).resolve()
-VERSION = "v13.15"                                      # pid_io version shown in handoff files
+APP_ROOT = Path(__file__).resolve().parents[2]          # the folder with 실행.bat (pid_io/)
+APP_CONF = APP_ROOT / "pid_io_설정.json"                # v13.16: program-side settings (survive updates; not in projects)
+
+
+def _home0() -> Path:
+    if os.environ.get("PID_IO_HOME"):
+        return Path(os.environ["PID_IO_HOME"])
+    try:
+        h = json.loads(APP_CONF.read_text(encoding="utf-8")).get("home")
+        if h:
+            return Path(h)
+    except Exception:                                      # noqa: BLE001 - no settings yet
+        pass
+    return Path.cwd() / "projects"
+
+
+HOME = _home0().resolve()
+VERSION = "v13.16"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -61,9 +77,6 @@ def safe_name(name: str) -> str:
 TRASH = "_휴지통"                                      # deleted projects go here (restorable)
 
 
-APP_ROOT = Path(__file__).resolve().parents[2]          # the folder with 실행.bat (pid_io/)
-
-
 def update_from_zip(data: bytes) -> dict:
     """replace the program files from a downloaded GitHub zip (grids-main.zip). projects/ is never touched;
     the old program is kept in _이전버전/<날짜>/ first."""
@@ -85,7 +98,7 @@ def update_from_zip(data: bytes) -> dict:
             continue
         rel = n[len(pre):]
         parts = Path(rel).parts
-        if not rel or parts[0] in ("projects", "_이전버전") or ".." in parts or Path(rel).is_absolute() or "__pycache__" in parts:
+        if not rel or parts[0] in ("projects", "_이전버전", APP_CONF.name) or ".." in parts or Path(rel).is_absolute() or "__pycache__" in parts:
             continue
         todo.append((n, rel))
     if not any(r.startswith("pid_io/app/server.py") for _, r in todo):
@@ -104,6 +117,101 @@ def update_from_zip(data: bytes) -> dict:
         out.write_bytes(zf.read(n))
     new_v = re.search(r'VERSION = "([^"]+)"', (APP_ROOT / "pid_io" / "app" / "server.py").read_text(encoding="utf-8"))
     return {"files": len(todo), "old": VERSION, "new": new_v.group(1) if new_v else "?", "backup": str(bk.relative_to(APP_ROOT))}
+
+
+OLD_OUT = "v13.2이전"                                     # loose files of output/ (before LATEST / ISSUED / HISTORY) are moved here
+
+
+def open_folder(project: str | None, where: str) -> dict:
+    """open a folder in the file explorer (the app runs on the person's PC)."""
+    import subprocess
+    import sys
+    if where == "home":
+        p = HOME
+    else:
+        d = pdir(project or "")
+        p = {"project": d, "input": d / "input", "latest": d / "output" / "LATEST", "twin": d / "output" / "LATEST" / "3D인계",
+             "issued": d / "output" / "ISSUED", "history": d / "output" / "HISTORY", "comments": d / "review" / "comments",
+             "captures": d / "output" / "captures"}.get(where)
+        if p is None:
+            raise ValueError("알 수 없는 폴더")
+    p.mkdir(parents=True, exist_ok=True)
+    opened = False
+    try:
+        if os.name == "nt":
+            os.startfile(str(p))                           # noqa: S606 - local folder only
+            opened = True
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(p)])
+            opened = True
+        elif shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", str(p)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            opened = True
+    except Exception:                                      # noqa: BLE001 - show the path instead
+        pass
+    return {"path": str(p), "opened": opened}
+
+
+def home_info() -> dict:
+    return {"home": str(HOME), "default": str((Path.cwd() / "projects").resolve()), "env": bool(os.environ.get("PID_IO_HOME")),
+            "conf": str(APP_CONF)}
+
+
+def set_home(path: str, move: bool) -> dict:
+    """change where projects are kept. move = carry the current projects over; otherwise just start using the new folder."""
+    global HOME
+    if os.environ.get("PID_IO_HOME"):
+        raise ValueError("PID_IO_HOME 환경 변수로 정해져 있어 여기서 바꿀 수 없습니다")
+    new = Path(str(path).strip().strip('"')).expanduser()
+    if not new.is_absolute():
+        raise ValueError("전체 경로를 넣으세요 (예: D:\\계장설계\\projects)")
+    new.mkdir(parents=True, exist_ok=True)
+    new = new.resolve()
+    if new == HOME:
+        return {**home_info(), "moved": 0}
+    if HOME in new.parents:
+        raise ValueError("지금 저장 폴더 안쪽은 고를 수 없습니다")
+    moved = 0
+    if move and HOME.exists():
+        clash = [x.name for x in HOME.iterdir() if (new / x.name).exists()]
+        if clash:
+            raise ValueError("새 폴더에 같은 이름이 있습니다: " + ", ".join(clash[:5]))
+        for x in list(HOME.iterdir()):
+            shutil.move(str(x), str(new / x.name))
+            moved += 1
+    conf = {}
+    try:
+        conf = json.loads(APP_CONF.read_text(encoding="utf-8"))
+    except Exception:                                      # noqa: BLE001
+        pass
+    conf["home"] = str(new)
+    APP_CONF.write_text(json.dumps(conf, ensure_ascii=False, indent=1), encoding="utf-8")
+    HOME = new
+    return {**home_info(), "moved": moved}
+
+
+def loose_outputs(d: Path) -> list:
+    o = d / "output"
+    if not o.exists():
+        return []
+    return [x for x in o.iterdir() if x.name not in ("LATEST", "ISSUED", "HISTORY", "captures")]
+
+
+def tidy_outputs(name: str) -> dict:
+    """old loose files / folders of output/ -> output/HISTORY/v13.2이전/ (moved, never deleted)."""
+    d = pdir(name)
+    dst = d / "output" / "HISTORY" / OLD_OUT
+    dst.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for x in loose_outputs(d):
+        t = dst / x.name
+        k = 2
+        while t.exists():
+            t = dst / f"{x.stem}-{k}{x.suffix}"
+            k += 1
+        shutil.move(str(x), str(t))
+        n += 1
+    return {"moved": n, "to": str(dst.relative_to(d))}
 
 
 def pdir(name: str) -> Path:
@@ -1296,7 +1404,7 @@ def find_out(name: str, rel: str) -> Path:
     rel = str(rel).replace("\\", "/").lstrip("/")
     if ".." in rel.split("/"):
         raise ValueError("bad path")
-    for base in (o, o / "HISTORY", o / "LATEST", o / "ISSUED"):
+    for base in (o, o / "HISTORY", o / "LATEST", o / "ISSUED", o / "HISTORY" / OLD_OUT):
         if (base / rel).exists():
             return base / rel
     return o / rel
@@ -2348,7 +2456,7 @@ class H(BaseHTTPRequestHandler):
                         if (d / "project.json").exists():
                             mm = json.loads((d / "project.json").read_text(encoding="utf-8"))
                             out.append({"name": d.name, "created": mm.get("created"), "extracted": mm.get("extracted"),
-                                        "files": mm.get("files", {})})
+                                        "files": mm.get("files", {}), "loose": len(loose_outputs(d))})
                     tr = HOME / TRASH
                     trash = [{"dir": d.name, "name": re.sub(r"_\d{8}_\d{6}$", "", d.name), "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(d.stat().st_mtime))}
                              for d in sorted(tr.iterdir(), reverse=True) if (d / "project.json").exists()] if tr.exists() else []
@@ -2374,6 +2482,14 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": True, "name": name})
                 create_project(b["name"])
                 return self._send(200, {"ok": True})
+            if parts[1:] == ["open"] and method == "POST":    # v13.16 폴더 열기
+                b = self._json()
+                return self._send(200, open_folder(b.get("project"), b.get("where", "project")))
+            if parts[1:] == ["home"]:                         # v13.16 저장 폴더
+                if method == "POST":
+                    b = self._json()
+                    return self._send(200, set_home(b.get("path", ""), bool(b.get("move"))))
+                return self._send(200, home_info())
             if parts[1:] == ["update"] and method == "POST":  # v13.15: new program from GitHub main.zip, projects untouched
                 return self._send(200, update_from_zip(self._body()))
             if parts[1:] == ["ping"]:
@@ -2672,6 +2788,8 @@ class H(BaseHTTPRequestHandler):
                     hd = {} if f.suffix in (".png", ".html") else {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f.name)}"}
                     return self._send(200, f.read_bytes(), ct, hd)
                 return self._send(200, loop_view(name))
+            if act == "tidy" and method == "POST":           # v13.16 옛 출력 정리
+                return self._send(200, tidy_outputs(name))
             if act == "vplan":                           # v13.5 독립 검증 기대값 (사전 잠금) - actual values are not sent here
                 from .. import handoff as HO
                 if method == "POST":
