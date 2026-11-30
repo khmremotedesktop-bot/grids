@@ -1286,13 +1286,13 @@ def prog(pct: float, msg: str = ""):
 # ------------------------------------------------------------------ v13.4 app settings + 간이 모드 (개략 케이블 · JB)
 def app_settings(upd: dict | None = None) -> dict:
     f = HOME / "_app.json"
-    st = {"simple": False, "fit": True}
+    st = {"simple": False, "fit": True, "expert": False}
     try:
         st.update(json.loads(f.read_text(encoding="utf-8")))
     except Exception:                                      # noqa: BLE001 - first run / broken file
         pass
     if upd:
-        st.update({k: v for k, v in upd.items() if k in ("simple", "fit")})
+        st.update({k: v for k, v in upd.items() if k in ("simple", "fit", "expert")})
         HOME.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     return {**st, "version": VERSION}
