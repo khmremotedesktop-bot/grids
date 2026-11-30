@@ -122,7 +122,7 @@ def publish(pdir: Path, src: Path, kind: str, project: str, fp: dict | None = No
     if prev and prev != dst.name and (d[LATEST] / prev).is_file():
         (d[LATEST] / prev).unlink()                         # the old LATEST copy goes; its original stays in HISTORY
     cur[kind] = {"file": dst.name, "from": f"HISTORY/{src.name}", "at": time.strftime("%Y-%m-%d %H:%M"),
-                 "fid": (fp or {}).get("id", ""), "state": (fp or {}).get("state", ""), "rev": (fp or {}).get("rev", ""), "sha256": sha}
+                 "fid": (fp or {}).get("id", ""), "state": (fp or {}).get("state", ""), "pid_io": (fp or {}).get("pid_io", ""), "rev": (fp or {}).get("rev", ""), "sha256": sha}
     lf.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
     _record(pdir, {"kind": kind, "file": f"HISTORY/{src.name}", "at": cur[kind]["at"], "fid": cur[kind]["fid"], "state": cur[kind]["state"],
                    "sha256": _sha(src, 64) if src.is_file() else ""})

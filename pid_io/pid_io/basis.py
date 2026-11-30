@@ -3,7 +3,8 @@
   0 요약            totals and the audit verdict
   1 누락점검         every quantity (IO, cable, JB, tray, trench, perforated, support, joint) is in the outputs
   2 관계점검         tag -> field cable -> perforated -> JB -> multi -> ladder / trench -> supports hang together
-  3 IO 근거          IO per origin with the formula (symbols x rule, trains x, spares = ceil(n x rate))
+  3 IO 근거          IO per origin with the formula (symbols x rule, trains x, spares = ceil(n x rate));
+                    v13.19: A every checklist item 'this value -> what x how many', C what a person set by hand
   4 케이블 근거      branch = IO x 1, multi = JB x 1, lengths (horizontal x detour + height) x margin, rounding
   5 JB 근거          capacity, size rule, groups, fill
   6 트레이 근거      sum of pi/4 OD^2, width by fill, tiers; trench widths and runs
@@ -372,6 +373,28 @@ def _sheet(wb, title, cols, data, widths=None, wrap=()):
     return ws
 
 
+def _section(ws, title, cols, data, wrap=()):
+    """v13.19: a titled table further down a sheet (header row coloured like _sheet; changed values yellow)."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    ws.append([])
+    ws.append([title])
+    ws.cell(ws.max_row, 1).font = Font(bold=True, size=12, color="0B3D91")
+    ws.append(cols)
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="0B3D91")
+        c.alignment = Alignment(vertical="center", wrap_text=True)
+    for r in data:
+        ws.append(r)
+        row = ws[ws.max_row]
+        for i in wrap:
+            if i <= len(row):
+                row[i - 1].alignment = Alignment(wrap_text=True, vertical="top")
+        if any(isinstance(c.value, str) and c.value.startswith("사용자 변경") for c in row):
+            for c in row:
+                c.fill = PatternFill("solid", fgColor="FFF4CC")
+
+
 def _verdict_concept(iid, base, m, alt):
     if "오류" in m:
         return "이상", m["오류"]
@@ -597,7 +620,7 @@ def bom(res, tr, sp, s):
     return out
 
 
-def write(path: Path, project: str, rows, concept, s, res, tr, sp, idx_map, sens_c=None, sens_k=None):
+def write(path: Path, project: str, rows, concept, s, res, tr, sp, idx_map, sens_c=None, sens_k=None, manual=None):
     from openpyxl import Workbook
     wb = Workbook()
     wb.remove(wb.active)
@@ -619,11 +642,23 @@ def write(path: Path, project: str, rows, concept, s, res, tr, sp, idx_map, sens
            [[a["구분"], a["점검"], a["결과"], a["수량"], a["내용"], a["예시"]] for a in au if a["구분"] == "관계"],
            [8, 42, 7, 12, 80, 40], wrap=(5,))
     io_rows, spare = explain_io(rows, concept)
-    ws = _sheet(wb, "3_IO근거", ["산출구분", "HW IO", "IO 종류별", "산출식"], io_rows, [14, 8, 40, 70], wrap=(4,))
+    from . import basis_io as BI                       # v13.19: every checklist item with its formula + manual settings
+    oid = BI.origin_ids(rows)
+    io_rows = [r + [oid.get(r[0], "")] for r in io_rows]
+    ws = _sheet(wb, "3_IO근거", ["산출구분", "HW IO", "IO 종류별", "산출식", "관련 체크리스트 (항목(점수))"], io_rows,
+                [16, 9, 30, 60, 40, 9, 70, 60, 34, 40], wrap=(4, 5))
     ws.append([])
     ws.append(["스페어 (시스템·IO별)", "IO 수", "스페어율", "스페어", "계산"])
     for r in spare:
         ws.append(r)
+    _section(ws, "A. 체크리스트 설정별 산출식 - 모든 항목 (이 값이면 무엇 × 몇, 다른 값이면)",
+             ["No", "구분", "항목", "현재 값", "기본값", "바꿈?", "이 값일 때 계산 (이 프로젝트 숫자 대입)", "이 항목 IO",
+              "다른 값이면 (직접 계산, 스페어 제외)", "전체 재계산 Δ HW IO (스페어·연쇄 포함, 9 시트)", "체크리스트 설명"],
+             BI.explain_settings(rows, concept, sens_c), wrap=(3, 7, 9, 10, 11))
+    _section(ws, "C. 사람이 직접 지정한 것 (기본값·자동 결과와 다르게 정한 것)",
+             ["구분", "대상", "원래 / 기본", "지금", "언제 · 누가", "영향 · 메모"],
+             BI.manual_rows(concept, manual, s, cable.DEFAULTS, {k: v.get("name", "") for k, v in cable.ITEMS.items()})
+             or [["", "직접 지정한 것 없음 (전부 기본값 · 자동 결과)", "", "", "", ""]], wrap=(2, 4, 6))
     c_rows, c_ex, c_hz = explain_cable(res, s)
     ws = _sheet(wb, "4_케이블근거", ["구분", "가닥", "m", "평균 m", "산출식"], c_rows, [10, 8, 10, 9, 90], wrap=(5,))
     ws.append([])

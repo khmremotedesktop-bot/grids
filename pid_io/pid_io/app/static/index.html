@@ -1441,7 +1441,8 @@ async function renderOutput(m) {
       <div class="kv"><span>레퍼런스 채점 시트</span><span>${(S.state.meta.files||{}).ref?"레퍼런스 있음 → 포함":"레퍼런스 없음"}</span></div>
       <div style="margin-top:16px"><button class="btn" id="mk">엑셀 만들기</button></div>
       <div class="kv" style="margin-top:18px"><span><b>산출근거 엑셀</b> - 누락·관계 점검, IO·케이블·JB·트레이·서포트 산출식(숫자 대입), 자재, 체크리스트·설정을 하나씩 바꿨을 때 무엇이 얼마나 바뀌는지, 검토 의견, Tag_Chain·Tray_Chain</span><span></span></div>
-      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn line" id="mkb">산출근거 만들기 (약 1~2분)</button><button class="btn sm line" id="mkbq" title="체크리스트 영향 계산 없이 빠르게">빠르게 (영향 계산 없이)</button></div>
+      <div class="kv"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="mkbsens" checked> 체크리스트를 하나씩 바꿔 다시 계산한 영향 시트 포함 (9번 시트, 약 1~2분)</label><span></span></div>
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn line" id="mkb">산출근거 만들기</button></div>
     </div>
     <div class="panel"><h2>리비전 대조</h2>
       <p class="xnote">케이블·산출근거·3D 인계를 만들 때마다 결과가 저장됩니다. PLOT·3D 모델·체크리스트를 바꾼 뒤 두 시점을 고르면 무엇이 왜 바뀌었는지(장비 이동 → JB → 케이블 → 트레이) 엑셀로 냅니다.</p>
@@ -1449,9 +1450,11 @@ async function renderOutput(m) {
       <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm line" id="revsave">지금 결과 저장</button><button class="btn sm" id="revcmp">고른 두 시점 대조</button></div>
     </div>
     <div class="panel"><h2>만든 파일 <span class="chip">${esc(outs.rev)}</span></h2>
-      <p class="xnote" style="margin-top:-4px"><b>LATEST</b> = 지금 기준 (종류마다 하나, 덮어씀) · <b>ISSUED</b> = 발행본 (고정) · <b>HISTORY</b> = 만들 때마다의 원본 (안 지움). 모든 엑셀 끝에 '_지문' 시트.</p>
+      <p class="xnote" style="margin-top:-4px"><b>LATEST</b> = 지금 기준 (종류마다 하나, 덮어씀) · <b>ISSUED</b> = 발행본 (고정) · <b>HISTORY</b> = 만들 때마다의 원본 (안 지움). 모든 엑셀 끝에 '_지문' 시트.<br>
+        Instrument_Index = 인덱스 (여기 '엑셀 만들기') · <b>Cable_JB_Tray_Schedule = 케이블 · JB · 트레이 · 서포트 한 파일</b> (STEP 6~9 버튼, 어디서 눌러도 같음) · 산출근거 = 계산 근거 · 3D인계 = STEP 10</p>
       <div style="font-size:12.5px;margin:8px 0 4px"><b>LATEST</b></div>
-      ${outs.latest.length?`<table class="mini">${outs.latest.map(f=>`<tr><td class="mono" style="font-size:12px">${esc(f.name.replace("LATEST/",""))}</td><td style="font-size:12px">${esc(f.at)}</td><td>${(f.size/1024/1024).toFixed(1)}MB</td>
+      ${outs.latest.some(f=>f.stale&&f.kind==="index")?`<div style="background:var(--chg,#fff4cc);padding:8px 10px;font-size:12.5px;margin:4px 0 8px"><b>인덱스가 지금 설정과 다릅니다</b> - 만든 뒤 JB·케이블 설정이나 입력 파일이 바뀌었습니다. 왼쪽 <b>엑셀 만들기</b>로 다시 만들면 인덱스 JB·멀티 열도 맞춰집니다.</div>`:""}
+      ${outs.latest.length?`<table class="mini">${outs.latest.map(f=>`<tr><td class="mono" style="font-size:12px">${esc(f.name.replace("LATEST/",""))}${f.stale?` <span class="chip y" title="만든 뒤 설정·결정·입력 파일이 바뀌었습니다 - 다시 만들면 최신">옛 설정</span>`:""}</td><td style="font-size:12px">${esc(f.at)}</td><td>${(f.size/1024/1024).toFixed(1)}MB</td>
         <td><a class="btn sm line" href="/api/${P("file/"+encodeURIComponent(f.name))}">받기</a></td></tr>`).join("")}</table>`:`<div class="empty">아직 없음 - 엑셀·산출근거·3D 인계를 만들면 생깁니다</div>`}
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="isnote" placeholder="발행 메모 (예: 1차 견적용)" style="flex:1;font-size:12.5px"><button class="btn sm" id="issue" ${outs.latest.length?"":"disabled"}>LATEST 발행 (R${outs.issued.length})</button></div>
       ${outs.issued.length?`<div style="font-size:12.5px;margin:10px 0 4px"><b>ISSUED</b></div><table class="mini">${outs.issued.slice().reverse().map(r=>`<tr><td><b>${esc(r.rev)}</b></td><td style="font-size:12px">${esc(r.at)}</td><td style="font-size:12px">${esc(r.note||"")}</td>
@@ -1479,10 +1482,9 @@ async function renderOutput(m) {
   $("#revsave").onclick = async () => { try { await post(P("revisions"), {label: "직접 저장"}); toast("지금 결과를 저장했습니다"); revLoad(); } catch(e) { toast(e.message, true); } };
   $("#revcmp").onclick = async () => { const ids = [...m.querySelectorAll("[data-rev]:checked")].map(x=>x.dataset.rev); if (ids.length !== 2) return toast("두 시점을 고르세요", true);
     try { const r = await post(P("revisions"), {compare: ids}); toast(`${r.files[0]} · 변경 ${r.changes}건 · ${r.words||"변화 없음"}`); if (S.screen === "output") renderOutput(m); } catch(e) { toast(e.message, true); } };
-  const basisBtn = (id, quick, lab) => $(id).onclick = async () => { const b = $(id); b.disabled = true; b.textContent = "만드는 중… (체크리스트 하나씩 계산)";
+  $("#mkb").onclick = async () => { const b = $("#mkb"), quick = !$("#mkbsens").checked; b.disabled = true; b.textContent = quick ? "만드는 중…" : "만드는 중… (체크리스트 하나씩 계산, 1~2분)";
     try { const r = await post(P("basis_export"), {quick}); toast(`${r.files.join(", ")} 생성 · 점검 NG ${r.ng} · 주의 ${r.warn}`, r.ng > 0); if (S.screen === "output") renderOutput(m); }
-    catch(e) { toast(e.message, true); } if ($(id)) { $(id).disabled = false; $(id).textContent = lab; } };
-  basisBtn("#mkb", false, "산출근거 만들기 (약 1~2분)"); basisBtn("#mkbq", true, "빠르게 (영향 계산 없이)");
+    catch(e) { toast(e.message, true); } if ($("#mkb")) { $("#mkb").disabled = false; $("#mkb").textContent = "산출근거 만들기"; } };
   $("#mk").onclick = async () => {
     const b = $("#mk"); b.disabled = true; b.textContent = "만드는 중…";
     try { const r = await post(P("export"), {overlay: $("#ov").checked}); toast(r.files.join(", ") + " 생성" + ((r.warnings||[]).length ? " · " + r.warnings.join(" ") : ""), !!(r.warnings||[]).length); if (S.screen === "output") renderOutput(m); }
