@@ -2683,15 +2683,17 @@ class H(BaseHTTPRequestHandler):
                         return self._send(404, {"error": "not found"})
                     from urllib.parse import quote as _q
                     cm_ = LP.load_rules(pdir(name))["comments"]
+                    pts_ = LP.obj_points(pk)                 # v13.18: where each object is, for '📍 그 위치로' without a saved view
                     cfg = {"api": "/api/p/" + _q(name), "round": n, "file": f.name,
                            "count": sum(1 for c in cm_ if c.get("src") == "capture" and c.get("round") == n),
                            "prev": [{"id": c["id"], "text": c["text"], "rule": c.get("rule_text"), "target": c.get("target", ""),
                                      "img": f"/api/p/{_q(name)}/loop/cimg?id={c['id']}" if c.get("image") else "", "again": LP.not_kept(c) is not None,
-                                     "view": c.get("view")}
+                                     "view": c.get("view"), "pos": LP.target_point(pts_, c.get("target", ""))}
                                     for c in LP.to_verify(cm_, n)] if q.get("f", ["ai3d"])[0] == "ai3d" else []}
                     g_ = next((c for c in cm_ if c["id"] == q.get("go", [""])[0]), None)
                     if g_:
-                        cfg["go"] = {"id": g_["id"], "view": g_.get("view"), "target": g_.get("target", ""), "text": g_["text"]}
+                        cfg["go"] = {"id": g_["id"], "view": g_.get("view"), "target": g_.get("target", ""), "text": g_["text"],
+                                     "pos": LP.target_point(pts_, g_.get("target", ""))}
                     return self._send(200, LP.with_capture(f.read_text(encoding="utf-8"), cfg), "text/html; charset=utf-8")
                 if sub == "capture" and method == "POST":
                     import base64
