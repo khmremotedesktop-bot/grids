@@ -85,7 +85,8 @@
     const by = (() => { try { return localStorage.getItem("pidio_by") || ""; } catch (e) { return ""; } })();
     const side = H("div", { className: "side" });
     side.innerHTML = `
-      <b style="font-size:16px">코멘트 남기기 ${CFG.round != null ? `<small style="opacity:.7">· ${CFG.round}판 3D</small>` : ""}</b>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">코멘트 남기기 ${CFG.round != null ? `<small style="opacity:.7">· ${CFG.round}판 3D</small>` : ""}</b>
+        <button type="button" id="pc-x" title="닫기 (적은 게 있으면 저장)" style="font-size:18px;line-height:1;padding:4px 10px">✕</button></div>
       <div>무엇이 이상한가요? (한 줄이면 충분)</div>
       <textarea id="pc-t" rows="3" placeholder="예: 랙 교차부에서 트레이가 끊겨 보임 / 이 JB는 기둥 쪽으로"></textarea>
       <div>대상 <small style="opacity:.7">(마지막으로 클릭한 객체 번호, 비워도 됨)</small></div>
@@ -97,15 +98,17 @@
       <label class="opt"><input type="radio" name="pc-s" value="프로젝트" checked> 이번만<small>이 프로젝트에만</small></label>
       <label class="opt"><input type="radio" name="pc-s" value="공통"> 항상<small>다른 프로젝트에도 (공통 규칙 후보)</small></label>
       <div>이름</div><input type="text" id="pc-b" value="${by.replace(/"/g, "")}" placeholder="이름">
-      <div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="save" id="pc-ok">저장</button><button type="button" id="pc-no">닫기</button></div>
-      <div class="msg" id="pc-m">그림 위를 끌어서 표시하세요. 저장하면 앱의 'STEP 10 → 3D 구현 루프 → 코멘트'에 쌓입니다.</div>`;
+      <div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="save" id="pc-ok">저장</button><button type="button" id="pc-no">버리기</button></div>
+      <div class="msg" id="pc-m">그림 위를 끌어서 표시하세요. ✕나 Esc로 닫아도 적은 게 있으면 저장됩니다 (안 남기려면 '버리기').<br>저장 위치: 프로젝트 폴더 <b>review\\comments\\C-번호.jpg</b> (그림) + <b>prompt_rules.json</b> (내용) → 앱 STEP 10 '3D 구현 루프 → 코멘트'에 보임.</div>`;
     const ov = H("div", { id: "pcap" }, [H("div", { className: "pic" }, [tb, H("div", { className: "wrap" }, [cv])]), side]);
-    ["keydown", "keyup", "keypress", "wheel"].forEach(t => ov.addEventListener(t, ev => { ev.stopPropagation(); if (t === "keydown" && ev.key === "Escape") close(); }, false));
+    ["keydown", "keyup", "keypress", "wheel"].forEach(t => ov.addEventListener(t, ev => { ev.stopPropagation(); if (t === "keydown" && ev.key === "Escape") closeX(); }, false));
     document.body.append(ov);
     const close = () => ov.remove();
-    side.querySelector("#pc-no").onclick = close;
+    side.querySelector("#pc-no").onclick = () => { if (!side.querySelector("#pc-t").value.trim() && !marks.length || confirm("이 코멘트를 저장하지 않고 버릴까요?")) close(); };
+    const closeX = () => side.querySelector("#pc-t").value.trim() ? save() : close();   // ✕ / Esc: save what was written
+    side.querySelector("#pc-x").onclick = closeX;
     side.querySelector("#pc-t").focus();
-    side.querySelector("#pc-ok").onclick = async () => {
+    const save = async () => {
       const text = side.querySelector("#pc-t").value.trim(), m = side.querySelector("#pc-m");
       if (!text) { m.textContent = "무엇이 이상한지 한 줄 적어 주세요."; m.style.color = "#fca5a5"; return; }
       const name = side.querySelector("#pc-b").value.trim();
@@ -122,5 +125,6 @@
         document.body.append(t); setTimeout(() => t.remove(), 2500);
       } catch (e) { m.textContent = "저장 실패: " + e.message + " (앱이 켜져 있어야 저장됩니다)"; m.style.color = "#fca5a5"; }
     };
+    side.querySelector("#pc-ok").onclick = save;
   }
 })();
