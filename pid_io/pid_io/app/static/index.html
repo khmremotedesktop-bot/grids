@@ -240,7 +240,7 @@ const fmt = n => (n ?? 0).toLocaleString("ko-KR");
 const OPS = new Map();
 const OP_NAME = {"":"프로젝트 불러오기", summary:"IO 요약 계산", review:"검토 목록 만들기", concept:"체크리스트 반영", decisions:"검토 판단 반영",
   export:"인덱스 엑셀 만들기", basis_export:"산출근거 계산 (체크리스트·설정 영향 포함)", cable:"케이블 · JB 계산", cable_export:"케이블 스케줄 엑셀 만들기",
-  twin:"3D 인계 화면 준비", "twin/export":"3D 인계 파일 만들기", "loop/make":"다음 판 만들기 (7종 · 프롬프트 · 요약 · 독립 실행)", "loop/ai3d":"회사 AI 3D 붙이기", loop:"3D 구현 루프", vplan:"기대값 계획", export_3d:"3D 데이터 만들기", simple:"케이블 · JB 개략 계산", ref_score:"레퍼런스 채점",
+  twin:"3D 인계 화면 준비", "twin/export":"3D 인계 파일 만들기", "loop/make":"다음 판 만들기 (7종 · 프롬프트 · 요약 · 독립 실행)", "loop/seven":"표준 인계 7종 다시 만들기", "loop/ai3d":"회사 AI 3D 붙이기", loop:"3D 구현 루프", vplan:"기대값 계획", export_3d:"3D 데이터 만들기", simple:"케이블 · JB 개략 계산", ref_score:"레퍼런스 채점",
   upload:"파일 올리는 중", extract:"추출 시작", plot:"PLOT PLAN 읽기", impact:"영향 계산", orders:"주문 반영 · 다음 3D 파일", gate:"3D 반영 제안 계산",
   revisions:"리비전 비교", outputs:"출력 목록", warm:"준비 중", identify:"파일 확인", review3d:"3D 리뷰 준비", data3d:"3D 데이터", projects:"프로젝트 목록"};
 function opLabel(path) { const a = path.split("?")[0].split("/"); const act = a[0] === "p" ? (a[2] || "") : a[0];
@@ -2341,6 +2341,14 @@ async function renderTwin(m) {
     </details>
   </div>
   <div class="side"><div class="panel" style="font-size:12.5px;line-height:1.6"><b>표준 인계 7종 (회사 가이드 T1-CI)</b>
+    ${(() => { const v = d.seven; if (!v) return `<div class="empty" style="margin:8px 0">아직 없음 - '1 보내기'에서 판을 만들면 생깁니다</div>
+        ${d.model?`<button class="btn sm line" id="svremake">지금 기준으로 7종 만들기</button>`:""}`;
+      const old = v.old_version || v.changed;
+      return `<div style="margin:8px 0;padding:8px 10px;border:1px solid ${old?"#e0a400":"#16a34a"};background:${old?"#fff8e1":"#f0fdf4"}">
+        <div>마지막 7종: <b>pid_io ${esc(v.version)}</b> · ${esc(v.made_at)} · scope ${esc(v.scope_rev)} · rule ${esc(v.rule_rev)}</div>
+        ${old?`<div style="color:#b45309;margin-top:2px"><b>옛 ${v.old_version?`버전 (지금 프로그램 ${esc(v.now)})`:"설정 (만든 뒤 설정 · 결정이 바뀜)"}</b> - 다시 만들면 최신이 됩니다</div>`:`<div style="color:#15803d;margin-top:2px">✓ 지금 프로그램 · 설정 기준</div>`}
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><a class="btn sm" href="/api/${P("loop/seven")}">7종 받기 (zip)</a>
+          <button class="btn sm ${old?"":"line"}" id="svremake" title="판 번호는 그대로, 7종만 지금 프로그램 · 설정으로 다시 만듭니다 (코멘트 루프는 그대로)">지금 기준으로 다시 만들기</button></div></div>`; })()}
     ${files.map(([n,x])=>`<div style="margin-top:6px"><span class="mono" style="font-size:12px">${n}</span><br><span style="color:var(--sub)">${x}</span></div>`).join("")}
     <div style="margin-top:10px"><b>+ 보강 모델 실파일</b> (SUPPLEMENTED_MODEL)<br><span style="color:var(--sub)">원본 HTML + 계장 레이어. 레이어 패널 '계장 (pid_io)', 객체 클릭 = 속성, '계장 찾기' 칸</span></div>
     <div style="margin-top:6px"><b>+ 구조화 모델 데이터</b> (STRUCTURED_MODEL_DATA, DELTA records)</div>
@@ -2385,6 +2393,9 @@ async function renderTwin(m) {
       toast(`AI 리뷰 읽음 · 확인 ${r.checked.length} · 새 지적 ${r.added.length}${r.errors.length?` · 오류 ${r.errors.length}`:""}`); renderTwin(m); } catch(e) { toast(e.message, true); } };
   if ($("#twmk")) $("#twmk").onclick = () => loopMake(m);
   if ($("#twseed")) $("#twseed").onclick = () => seedTool(d, m);
+  if ($("#svremake")) $("#svremake").onclick = async () => { const bt = $("#svremake"); bt.disabled = true; bt.textContent = "만드는 중…";
+    try { const r = await post(P("loop/seven"), {}); toast(`7종을 다시 만들었습니다 (pid_io ${r.seven.version} · ${r.seven.made_at})`); renderTwin(m); }
+    catch(e) { toast(e.message, true); bt.disabled = false; bt.textContent = "지금 기준으로 다시 만들기"; } };
 }
 
 api("font").then(f => { const k = Object.keys(f.found||{}); $("#fontst").innerHTML = k.length

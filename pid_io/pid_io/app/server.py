@@ -1471,7 +1471,11 @@ def twin_view(name: str):
     sv = cable.load(pdir(name))
     out = {"model": files.get("model3d"), "other": files.get("other3d"), "base": None, "fit": None, "error": None, "sets": [],
            "schema": twin.SCHEMA, "values": sv["values"], "moves": None, "rack_src": sv["values"].get("rack_src"),
-           "rack_el_src": sv["values"].get("rack_el_src")}
+           "rack_el_src": sv["values"].get("rack_el_src"), "seven": None}
+    try:
+        out["seven"] = seven_info(name)                    # v13.19: 7종 받기 (판 · 버전)
+    except Exception:                                      # noqa: BLE001
+        pass
     od = pdir(name) / "output"
     out["sets"] = sorted({p.name for p in list(od.glob("3D인계_*")) + list((od / "HISTORY").glob("3D인계_*")) if p.is_dir()},
                          reverse=True)[:10] if od.exists() else []
@@ -1499,6 +1503,39 @@ def twin_view(name: str):
 # ------------------------------------------------------------------ v13.6 3D 구현 루프 (프롬프트 + 자료 → 회사 AI 3D → 코멘트 → 다음 Rev)
 def _loop_pkg(name: str, rd: dict) -> Path:
     return find_out(name, rd["set"]) / rd["package"]
+
+
+SEVEN = ("00_manifest.json", "01_scope.csv", "02_input_model_contract.json", "03_engineering_rules.json", "04_test_inputs.json",
+         "05_validation.csv", "06_model_handoff.json")
+
+
+def _seven_pkg(name: str):
+    """v13.19: the standard 7 files people download = the newest package in LATEST/3D인계 (a new 판 and '다시 만들기' both refresh it)."""
+    lt = pdir(name) / "output" / "LATEST" / "3D인계"
+    pk = sorted(lt.glob("T1-CI_*/00_manifest.json"), key=lambda f: f.stat().st_mtime) if lt.exists() else []
+    return pk[-1].parent if pk else None
+
+
+def seven_info(name: str):
+    pk = _seven_pkg(name)
+    if not pk:
+        return None
+    from .. import outputs as OUT
+    man = json.loads((pk / "00_manifest.json").read_text(encoding="utf-8"))
+    g = man.get("generator") or {}
+    ver = g.get("version") or ""
+    ent = (OUT.latest(pdir(name)) or {}).get("twin") or {}
+    changed = False
+    if ent.get("state"):
+        try:
+            now = OUT.fingerprint(pdir(name), meta(name), cable.load(pdir(name))["values"], _plot_dec(name), ent.get("pid_io") or ver or VERSION)["state"]
+            changed = now != ent["state"]
+        except Exception:                                  # noqa: BLE001
+            pass
+    return {"dir": pk.name, "version": ver, "made_at": str(g.get("made_at") or "")[:16].replace("T", " "),
+            "scope_rev": man.get("scope_rev"), "rule_rev": man.get("rule_rev"), "model_rev": man.get("model_rev"),
+            "old_version": bool(ver and ver != VERSION), "changed": changed, "now": VERSION,
+            "files": [f for f in SEVEN if (pk / f).exists()]}
 
 
 def loop_view(name: str):
@@ -2651,6 +2688,25 @@ class H(BaseHTTPRequestHandler):
                 if sub == "make" and method == "POST":
                     b = self._json()
                     return self._send(200, loop_make(name, bool(b.get("seven_only"))))
+                if sub == "seven" and method == "POST":    # v13.19: 7종만 지금 버전 · 설정으로 다시 (판 번호 그대로)
+                    with CALC:
+                        export_twin(name)
+                    return self._send(200, {"seven": seven_info(name)})
+                if sub == "seven":                         # v13.19: 7종 zip
+                    import io as _io
+                    import zipfile as _zf
+                    pk = _seven_pkg(name)
+                    if not pk:
+                        raise ValueError("아직 7종이 없습니다 - '1 보내기'에서 판을 만들거나 '지금 기준으로 다시 만들기'를 누르세요")
+                    si = seven_info(name)
+                    buf = _io.BytesIO()
+                    with _zf.ZipFile(buf, "w", _zf.ZIP_DEFLATED) as zf:
+                        for f in SEVEN:
+                            if (pk / f).exists():
+                                zf.write(pk / f, f"{pk.name}/{f}")
+                    from urllib.parse import quote as _q
+                    fn = f"{name}_표준인계7종_{si['version']}_{si['made_at'][:10]}.zip"
+                    return self._send(200, buf.getvalue(), "application/zip", {"Content-Disposition": f"attachment; filename=\"T1-CI_7files_{si['version']}.zip\"; filename*=UTF-8''{_q(fn)}"})
                 if sub == "comment" and method == "POST":
                     b = self._json()
                     dd_ = LP.comment_update(pdir(name), b)
