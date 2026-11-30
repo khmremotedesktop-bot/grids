@@ -121,9 +121,86 @@ def parse_base(path: Path) -> dict:
                           "a0": b["z0"] if ns else b["x0"], "a1": b["z1"] if ns else b["x1"], "levels": [],
                           "cable_el": float(r.get("h") or 9.0), "name": r.get("label", r["id"]), "ref": True,
                           "kind": "bridge" if r["kind"] == "Over Bridge" else "sub"}
+    src = "코드" if equipment else ""
+    # v13.18 another Seed: equipment / racks read from the 3D objects in the browser (3D 읽기) -> <seed>.scene.json
+    sc = Path(path).with_suffix(".scene.json")
+    if not equipment and sc.exists():
+        try:
+            j = json.loads(sc.read_text(encoding="utf-8"))
+            equipment = {e["tag"]: {"x": e["x"], "z": e["z"], "box": e["box"], "h": e.get("h"), "name": e.get("name", ""), "rack": ""}
+                         for e in j.get("equipment") or []}
+            racks = {r["id"]: r for r in j.get("racks") or []}
+            src = "3D 물체"
+        except Exception:                                  # noqa: BLE001 - a broken file reads as none
+            pass
+    manual = []
+    mf = Path(path).parent / "twin_manual.json"            # v13.18 사람이 찍은 짝 (PLOT pt ↔ 3D m)
+    if mf.exists():
+        try:
+            j = json.loads(mf.read_text(encoding="utf-8"))
+            if j.get("seed") == Path(path).name:
+                manual = [(float(a["plot"][0]), float(a["plot"][1]), float(a["model"][0]), float(a["model"][1])) for a in j.get("pairs") or []]
+        except Exception:                                  # noqa: BLE001
+            pass
     return {"file": Path(path).name, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "three": three,
             "title": (re.search(r"<title>(.*?)</title>", s) or [None, ""])[1], "meta": meta, "dx_e": dx,
-            "equipment": equipment, "racks": racks, "refs": len(refs)}
+            "equipment": equipment, "racks": racks, "refs": len(refs), "source": src, "manual": manual}
+
+
+# ------------------------------------------------------------------ v13.18 3D 읽기 (any Three.js Seed, in the browser)
+TAG_RE = r"\\b\\d{1,3}-[A-Z]{1,5}-\\d{2,4}[A-Z]?(?:/[A-Z])?\\b"
+READER_JS = r"""<script>
+/* pid_io 3D 읽기: Three.js가 만드는 장면을 잡아서 (devtools hook) 장비 · 랙을 물체 이름 / userData에서 읽고, 더블클릭한 점을 앱에 알려 줌 */
+(function () {
+  const DT = window.__THREE_DEVTOOLS__ || (window.__THREE_DEVTOOLS__ = new EventTarget());
+  const seen = { renderer: null, scene: null, camera: null };
+  DT.addEventListener('observe', ev => { const o = ev.detail; if (o && o.isWebGLRenderer && !seen.renderer) { seen.renderer = o; const r0 = o.render.bind(o);
+    o.render = (sc, cam) => { if (sc && sc.isScene && cam && cam.isCamera) { seen.scene = sc; seen.camera = cam; } return r0(sc, cam); }; } });
+  const TAG = new RegExp("__TAG__");
+  const tagOf = o => { for (const t of [o.userData && o.userData.tag, o.name, o.userData && o.userData.name, o.userData && o.userData.label]) {
+      const m = String(t || '').match(TAG); if (m) return m[0]; } return null; };
+  async function T() { return (window.THREE && window.THREE.Box3) ? window.THREE : await import('three'); }
+  async function scan() {
+    if (!seen.scene) return { error: '3D 장면을 찾지 못했습니다 (Three.js가 아니거나 아직 로딩 중)' };
+    const THREE = await T(), eq = {}, racks = [];
+    const box = o => new THREE.Box3().setFromObject(o);
+    seen.scene.traverse(o => {
+      const ud = o.userData || {};
+      const isRack = /rack/i.test(ud.type || '') || /(pipe ?rack|파이프랙|^rack[\s_-]|over ?bridge)/i.test(o.name || '');
+      if (isRack && !racks.some(r => r.obj === o)) {
+        let p = o.parent, inner = false; while (p) { if (racks.some(r => r.obj === p)) inner = true; p = p.parent; }
+        if (!inner) { const b = box(o); const lx = b.max.x - b.min.x, lz = b.max.z - b.min.z;
+          if (Math.max(lx, lz) >= 8) { const ns = lz >= lx;
+            racks.push({ obj: o, id: ud.id || o.name || ('RACK-' + (racks.length + 1)), name: ud.label || o.name || '', dir: ns ? 'NS' : 'EW',
+              off: ns ? (b.min.x + b.max.x) / 2 : (b.min.z + b.max.z) / 2, half: (ns ? lx : lz) / 2, a0: ns ? b.min.z : b.min.x, a1: ns ? b.max.z : b.max.x,
+              levels: ud.levels || [], cable_el: +(ud.cable_el || ud.cableEL || b.max.y).toFixed(2) }); } } }
+      const t = tagOf(o); if (!t || eq[t]) return;
+      let p = o.parent; while (p) { if (tagOf(p) === t) return; p = p.parent; }
+      const b = box(o); if (!isFinite(b.min.x)) return;
+      eq[t] = { tag: t, x: +((b.min.x + b.max.x) / 2).toFixed(2), z: +((b.min.z + b.max.z) / 2).toFixed(2), h: +(b.max.y - b.min.y).toFixed(2),
+        box: { x0: +b.min.x.toFixed(2), x1: +b.max.x.toFixed(2), z0: +b.min.z.toFixed(2), z1: +b.max.z.toFixed(2) }, name: ud.name || '' };
+    });
+    return { equipment: Object.values(eq), racks: racks.map(({ obj, ...r }) => r) };
+  }
+  window.addEventListener('message', async ev => { if (ev.data && ev.data.pidio === 'scan') parent.postMessage({ pidio: 'scan', data: await scan() }, '*'); });
+  window.addEventListener('load', () => setTimeout(() => {
+    const cv = seen.renderer && seen.renderer.domElement; if (!cv) return;
+    cv.addEventListener('dblclick', async e => { const THREE = await T(); const r = cv.getBoundingClientRect();
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), seen.camera);
+      const h = ray.intersectObjects(seen.scene.children, true).find(x => x.object.visible && x.object.isMesh);
+      if (h) { let o = h.object, t = null; while (o && !t) { t = tagOf(o); o = o.parent; }
+        parent.postMessage({ pidio: 'pick', p: h.point.toArray().map(n => +n.toFixed(2)), tag: t || '' }, '*'); } });
+    parent.postMessage({ pidio: 'ready' }, '*');
+  }, 1500));
+})();
+</script>"""
+
+
+def reader_html(seed: str) -> str:
+    js = READER_JS.replace("__TAG__", TAG_RE)        # TAG_RE keeps doubled backslashes for the JS string
+    h = seed.lower().find("<head>")
+    k = h + 6 if h >= 0 else 0
+    return seed[:k] + js + seed[k:]
 
 
 # ------------------------------------------------------------------ alignment
@@ -169,8 +246,16 @@ def fit(plot: dict, our_racks: list, base: dict, w_rack: float = 3.0, outlines: 
         rhs += [e["x"], e["z"]]
         wts += [1.0, 1.0]
         tags.append((tag, x, y, e["x"], e["z"]))
+    for k, (x, y, X, Z) in enumerate(base.get("manual") or [], 1):   # v13.18 사람이 찍은 짝 (무게 3)
+        tag = f"수동 {k}"
+        basis[tag] = ("수동", None)
+        eqs += [[x, 1, 0], [y, 0, 1]]
+        rhs += [X, Z]
+        wts += [3.0, 3.0]
+        tags.append((tag, x, y, X, Z))
     if len(tags) < 2:
-        raise ValueError("3D 모델과 PLOT PLAN에 같은 장비 태그가 2개 이상 있어야 좌표를 맞출 수 있습니다")
+        raise ValueError("좌표를 맞출 기준이 부족합니다 - 3D와 PLOT에 같은 장비 태그가 2개 이상 있거나, "
+                         "STEP 10 '3D 읽기 · 좌표 맞추기'에서 장비 2~3개를 직접 찍어 주세요")
 
     def solve(E, R, W):
         A = np.array(E) * np.array(W)[:, None]
@@ -706,8 +791,9 @@ INJECT = r"""
     popup.classList.add('show'); popup.querySelector('.close').addEventListener('click', hidePopup);
   };
   // v13.15 view for capture comments: where the camera was, and fly back there
-  window.__PIDIO_VIEW = (typeof camera !== 'undefined' && typeof controls !== 'undefined') ? {
-    get: () => ({ p: camera.position.toArray().map(n => +n.toFixed(2)), t: controls.target.toArray().map(n => +n.toFixed(2)) }),
+  const _tgt = () => (typeof controls !== 'undefined' && controls && controls.target) ? controls.target : (window.__pidioTarget || new THREE.Vector3());
+  window.__PIDIO_VIEW = (typeof camera !== 'undefined' && camera) ? {
+    get: () => ({ p: camera.position.toArray().map(n => +n.toFixed(2)), t: _tgt().toArray().map(n => +n.toFixed(2)) }),
     go: v => tween(new THREE.Vector3(...v.p), new THREE.Vector3(...v.t)) } : null;
   // v13.17 objects inside a capture mark (circle / arrow head / pen box), by projecting their points with the camera - no AI
   const PICKS = [];

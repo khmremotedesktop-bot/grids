@@ -21,6 +21,10 @@ from collections import Counter
 from .schema import _num, _sel, _txt
 
 
+def simple_ids(v: dict) -> bool:                       # v13.18 (same rule as cable.simple_ids, no import loop)
+    return str(v.get("id_style", "단순")).startswith("단순")
+
+
 def _code(d, code):
     d["code"] = code
     return d
@@ -187,7 +191,7 @@ def build(res, layout, s, dec=None):
     for c in sorted((c for c in res["cables"] if c["kind"] == "분기"), key=lambda c: (c["unit"] or "", c["to"], c["frm"])):
         u = c.get("unit") or "00"
         pt_n[u] += 1
-        out["pt"].append({"no": f"PT-{u}-{pt_n[u]:03d}", "cable": c["no"], "frm": c["to"], "to": c["frm"],
+        out["pt"].append({"no": f"PT-{sum(pt_n.values()):03d}" if simple_ids(v) else f"PT-{u}-{pt_n[u]:03d}", "cable": c["no"], "frm": c["to"], "to": c["frm"],
                           "width": int(v["pt_width"]), "length": c["length"]})
     if not g or layout is None or not layout.m_per_pt:
         out["summary"] = _summary(out, v)
@@ -285,7 +289,7 @@ def build(res, layout, s, dec=None):
             seg["fill"] = round(seg["area"] / (seg["width"] * max(1.0, float(v["ug_height"])) * seg["tiers"]), 3)
         else:
             num[("TR", u)] += 1
-            seg["no"] = f"TR-{u}-{num[('TR', u)]:03d}"
+            seg["no"] = f"TR-{sum(x for k_, x in num.items() if k_[0] == 'TR'):03d}" if simple_ids(v) else f"TR-{u}-{num[('TR', u)]:03d}"
             cls = {}
             for c in cs:
                 cls.setdefault(tray_class(c, v), []).append(c)
@@ -379,7 +383,7 @@ def _number_ug(segs, v):
     for r in sorted(groups.values(), key=lambda g: min(g)):
         u = Counter(ug[i]["unit"] for i in r).most_common(1)[0][0]
         num[u] += 1
-        run = f"UG-{u}-{num[u]:03d}"
+        run = f"UG-{sum(num.values()):03d}" if simple_ids(v) else f"UG-{u}-{num[u]:03d}"
         for k, i in enumerate(sorted(r), 1):
             ug[i]["run"] = run
             ug[i]["no"] = run if len(r) == 1 else f"{run}/{k}"
