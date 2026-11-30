@@ -36,7 +36,7 @@ from ..pipeline import ORIGINS, PROTO, apply_overrides, compute, impact, load_ex
 
 STATIC = Path(__file__).resolve().parent / "static"
 HOME = Path(os.environ.get("PID_IO_HOME", Path.cwd() / "projects")).resolve()
-VERSION = "v13.3"                                      # pid_io version shown in handoff files
+VERSION = "v13.15"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -59,6 +59,51 @@ def safe_name(name: str) -> str:
 
 
 TRASH = "_휴지통"                                      # deleted projects go here (restorable)
+
+
+APP_ROOT = Path(__file__).resolve().parents[2]          # the folder with 실행.bat (pid_io/)
+
+
+def update_from_zip(data: bytes) -> dict:
+    """replace the program files from a downloaded GitHub zip (grids-main.zip). projects/ is never touched;
+    the old program is kept in _이전버전/<날짜>/ first."""
+    import io
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ValueError("zip 파일이 아닙니다 (GitHub에서 받은 main.zip을 넣으세요)")
+    names = zf.namelist()
+    mk = next((n for n in names if n.endswith("pid_io/pid_io/__init__.py")), None) or \
+        next((n for n in names if n.endswith("pid_io/__init__.py") and any(x.endswith("실행.bat") for x in names)), None)
+    if not mk:
+        raise ValueError("pid_io 프로그램이 든 zip이 아닙니다")
+    pre = mk[: -len("pid_io/__init__.py")]
+    todo = []
+    for n in names:
+        if not n.startswith(pre) or n.endswith("/"):
+            continue
+        rel = n[len(pre):]
+        parts = Path(rel).parts
+        if not rel or parts[0] in ("projects", "_이전버전") or ".." in parts or Path(rel).is_absolute() or "__pycache__" in parts:
+            continue
+        todo.append((n, rel))
+    if not any(r.startswith("pid_io/app/server.py") for _, r in todo):
+        raise ValueError("zip 안에 프로그램 파일이 없습니다")
+    bk = APP_ROOT / "_이전버전" / time.strftime("%Y%m%d_%H%M%S")
+    bk.mkdir(parents=True, exist_ok=True)
+    for d in ("pid_io", "protocols", "tests"):
+        if (APP_ROOT / d).exists():
+            shutil.copytree(APP_ROOT / d, bk / d, ignore=shutil.ignore_patterns("__pycache__"))
+    for f in APP_ROOT.glob("*.*"):
+        if f.is_file():
+            shutil.copy2(f, bk / f.name)
+    for n, rel in todo:
+        out = APP_ROOT / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(zf.read(n))
+    new_v = re.search(r'VERSION = "([^"]+)"', (APP_ROOT / "pid_io" / "app" / "server.py").read_text(encoding="utf-8"))
+    return {"files": len(todo), "old": VERSION, "new": new_v.group(1) if new_v else "?", "backup": str(bk.relative_to(APP_ROOT))}
 
 
 def pdir(name: str) -> Path:
@@ -1132,7 +1177,7 @@ def app_settings(upd: dict | None = None) -> dict:
         st.update({k: v for k, v in upd.items() if k in ("simple", "fit")})
         HOME.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
-    return st
+    return {**st, "version": VERSION}
 
 
 def simple_view(name: str):
@@ -2329,6 +2374,8 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, {"ok": True, "name": name})
                 create_project(b["name"])
                 return self._send(200, {"ok": True})
+            if parts[1:] == ["update"] and method == "POST":  # v13.15: new program from GitHub main.zip, projects untouched
+                return self._send(200, update_from_zip(self._body()))
             if parts[1:] == ["ping"]:
                 LAST_PING[0] = time.time()
                 return self._send(200, {"ok": True})
@@ -2518,8 +2565,12 @@ class H(BaseHTTPRequestHandler):
                     cfg = {"api": "/api/p/" + _q(name), "round": n, "file": f.name,
                            "count": sum(1 for c in cm_ if c.get("src") == "capture" and c.get("round") == n),
                            "prev": [{"id": c["id"], "text": c["text"], "rule": c.get("rule_text"), "target": c.get("target", ""),
-                                     "img": f"/api/p/{_q(name)}/loop/cimg?id={c['id']}" if c.get("image") else "", "again": LP.not_kept(c) is not None}
+                                     "img": f"/api/p/{_q(name)}/loop/cimg?id={c['id']}" if c.get("image") else "", "again": LP.not_kept(c) is not None,
+                                     "view": c.get("view")}
                                     for c in LP.to_verify(cm_, n)] if q.get("f", ["ai3d"])[0] == "ai3d" else []}
+                    g_ = next((c for c in cm_ if c["id"] == q.get("go", [""])[0]), None)
+                    if g_:
+                        cfg["go"] = {"id": g_["id"], "view": g_.get("view"), "target": g_.get("target", ""), "text": g_["text"]}
                     return self._send(200, LP.with_capture(f.read_text(encoding="utf-8"), cfg), "text/html; charset=utf-8")
                 if sub == "capture" and method == "POST":
                     import base64
@@ -2533,7 +2584,8 @@ class H(BaseHTTPRequestHandler):
                     (cd / f"{cid}.jpg").write_bytes(base64.b64decode(img.split(",", 1)[1]))
                     dd_ = LP.comment_update(pdir(name), {"add": {"text": b.get("text", ""), "target": b.get("target", ""), "kind": b.get("kind", "PROMPT"),
                                                                  "scope": b.get("scope", "프로젝트"), "by": b.get("by", ""), "round": b.get("round"),
-                                                                 "src": "capture", "image": f"review/comments/{cid}.jpg", "file": b.get("file", "")}})
+                                                                 "src": "capture", "image": f"review/comments/{cid}.jpg", "file": b.get("file", ""),
+                                                                 "view": b.get("view")}})
                     return self._send(200, {"id": dd_["comments"][-1]["id"],
                                             "count": sum(1 for c in dd_["comments"] if c.get("src") == "capture" and c.get("round") == b.get("round"))})
                 if sub == "verify" and method == "POST":     # v13.13 지난 판 코멘트: 고쳐짐 / 안 고쳐짐
