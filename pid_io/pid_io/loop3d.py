@@ -724,3 +724,147 @@ def import_answers(pdir: Path, data: dict) -> dict:
         have.add(key)
         added.append(c["id"])
     return {"added": added, "hold": hold, "skipped": skipped}
+
+
+# ------------------------------------------------------------------ v13.14 코파일럿 작업 키트 (A안: 우리 그리기 코드 + 붙이고 고치기만)
+KIT_DIR = "copilot"
+WORK_NAME = "작업본.html"            # Seed 원본 + 계장 연결 (배관 부분은 그대로)
+LAYER_NAME = "inst_layer.js"         # 계장 그리기 코드 - 코파일럿이 고치는 곳은 여기뿐
+DATA_NAME = "inst_data.js"           # 그릴 데이터 (window.PIDIO_INST) - 고치지 않음
+START_NAME = "시작하세요.md"
+KIT_START = "<!--pidio:start-->"
+KIT_END = "<!--pidio:end-->"
+HOOK = ("/*pidio-hook*/ if (window.PIDIO_LAYER) window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, "
+        "popup, esc, focusOn, tween, hidePopup, requestShadow, getShowPopup: () => showPopup, setShowPopup: f => { showPopup = f; }, "
+        "getApplyAppearance: () => applyAppearance, setApplyAppearance: f => { applyAppearance = f; } });")
+LAYER_IDS = ("inst_tray", "inst_cable", "inst_jb", "inst_support")
+
+
+def layer_js() -> str:
+    """the INST block of our preview (twin.INJECT), as a classic script the Seed calls through one hook line."""
+    from .twin import INJECT
+    s = INJECT.strip("\n")
+    s = s.replace("{\n  const INST = __INST__;",
+                  "window.PIDIO_LAYER = function (S) {\n"
+                  "  const { THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, popup, esc, focusOn, tween, hidePopup, requestShadow } = S;\n"
+                  "  const INST = window.PIDIO_INST;", 1)
+    s = s.replace("const _aa = applyAppearance; applyAppearance = function () { _aa(); syncClip(); };",
+                  "const _aa = S.getApplyAppearance(); S.setApplyAppearance(function () { _aa(); syncClip(); });", 1)
+    s = s.replace("focusOn(V(h.p), 28); showPopup('inst',", "focusOn(V(h.p), 28); S.getShowPopup()('inst',", 1)
+    s = s.replace("const _showPopup = showPopup;\n  showPopup = function (kind, d) {", "const _showPopup = S.getShowPopup();\n  S.setShowPopup(function (kind, d) {", 1)
+    s = s.replace("popup.querySelector('.close').addEventListener('click', hidePopup);\n  };\n  console.log",
+                  "popup.querySelector('.close').addEventListener('click', hidePopup);\n  });\n  console.log", 1)
+    assert s.rstrip().endswith("}"), "INJECT end"
+    s = s.rstrip()[:-1] + "};\n"
+    head = ("/* pid_io 계장 그리기 코드 (inst_layer.js) - 작업본.html이 마지막 한 줄(pidio-hook)로 이 함수를 부릅니다.\n"
+            "   코파일럿: 규칙은 이 파일만 고쳐서 반영합니다. 데이터는 window.PIDIO_INST (inst_data.js, 고치지 않음).\n"
+            "   레이어는 4개만: inst_tray (트레이/트렌치) · inst_cable (케이블) · inst_jb (JB) · inst_support (서포트). */\n")
+    return head + s
+
+
+def inst_slim(inst: dict) -> dict:
+    """only what the picture uses (4 layers, representative supports)."""
+    sup = thin_points(inst.get("supports") or [], lambda x: x["p"], lambda x: x.get("type"))
+    cab = [c for c in inst.get("cables") or [] if c.get("kind") != "분기"]
+    out = {k: inst.get(k) for k in ("version", "project", "transform") if k in inst}
+    out.update(trays=inst.get("trays") or [], cables=cab, jbs=inst.get("jbs") or [], supports=sup, joints=inst.get("joints") or [])
+    out["counts"] = {"trays": len(out["trays"]), "cables": len(cab), "jbs": len(out["jbs"]), "supports": len(sup), "joints": len(out["joints"])}
+    return out
+
+
+def data_js(inst: dict) -> str:
+    return ("/* pid_io 그릴 데이터 - 고치지 마세요 (앱이 만든 값 그대로) */\nwindow.PIDIO_INST = "
+            + json.dumps(inst_slim(inst), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ";\n")
+
+
+def work_html(seed: str) -> str:
+    s = seed.replace("(!state.section || h.point.y <= state.sectionH)",
+                     "(!state.section || h.point.y <= state.sectionH) && (!window.__pidClip || window.__pidClip(h.point))", 1)
+    i = s.find('<script type="module">')
+    if i < 0:
+        raise ValueError("배관 3D에 <script type=\"module\">이 없습니다")
+    j = s.find("</script>", i)
+    s = s[:j] + "\n" + HOOK + "\n" + s[j:]
+    tag = f'{KIT_START}<script src="{DATA_NAME}"></script><script src="{LAYER_NAME}"></script>{KIT_END}\n'
+    return s[:i] + tag + s[i:]
+
+
+def start_md(project: str, n: int, rules: list, counts: dict) -> str:
+    act = [r for r in rules if r.get("status") == "APPLIED" and r.get("kind") == "PROMPT" and r.get("rule_id")]
+    L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", "",
+         "이 폴더의 파일 4개:",
+         f"- `{WORK_NAME}` — 배관 3D 원본 + 계장 연결 두 군데. **고치지 마세요.**",
+         f"- `{LAYER_NAME}` — 계장 그리기 코드. **고칠 곳은 이 파일뿐입니다.**",
+         f"- `{DATA_NAME}` — 그릴 데이터. 열어서 읽거나 옮겨 적지 말고, 고치지 마세요 (코드가 읽습니다).",
+         f"- `{START_NAME}` — 이 안내.", "",
+         "## 할 일 (대화도 이 순서로 3번)",
+         f"1. `{WORK_NAME}`을 브라우저로 엽니다. 왼쪽 레이어 목록에 **계장 4개**(트레이 / 트렌치 · 케이블 · JB · 서포트)가 있고, "
+         "카메라를 멀리 빼도 **트레이 줄이 보이는지** 확인합니다. 안 보이거나 오류가 있으면 `" + LAYER_NAME + "`만 고쳐서 보이게 합니다.",
+         "2. 아래 **이번 판 규칙**을 `" + LAYER_NAME + "`에 반영합니다." + ("" if act else " (이번 판은 규칙 없음 - 1과 3만)"),
+         "3. 보고: 규칙 번호별로 고친 곳, 브라우저 콘솔의 `[pid_io] INST layer` 개수, 이상했던 곳.", "",
+         "## 지킬 것",
+         f"- 레이어는 `inst_tray` · `inst_cable` · `inst_jb` · `inst_support` 4개만. 계기·CCR·중심선 같은 레이어를 만들지 않습니다.",
+         f"- `{WORK_NAME}`(배관·장비·랙)과 `{DATA_NAME}`은 바꾸지 않습니다. 새 라이브러리·버전 변경 금지.",
+         f"- 그릴 개수(데이터 기준): 트레이 {counts.get('trays')} · 케이블 {counts.get('cables')} · JB {counts.get('jbs')} · 서포트 {counts.get('supports')} · 조인트 {counts.get('joints')}.", "",
+         "## 이번 판 규칙"]
+    if act:
+        for r in act:
+            nk = not_kept(r)
+            L.append(f"- **규칙 {int(r['rule_id'][3:])}**{' (대상 ' + r['target'] + ')' if r.get('target') else ''}: {r.get('computer_text') or r['rule_text']}"
+                     + (f" — ⚠ {nk}판에서 안 지켜졌습니다. 반드시 지키세요." if nk is not None else ""))
+    else:
+        L.append("- 없음")
+    L += ["", "## 끝나면 (사람이 함)", f"`{WORK_NAME}`과 `{LAYER_NAME}` 두 파일을 pid_io 앱 2단계 점선 상자에 **같이** 끌어다 놓습니다. 앱이 하나의 HTML로 합치고 점검합니다."]
+    return "\n".join(L) + "\n"
+
+
+def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str) -> Path:
+    kd = Path(pkg) / KIT_DIR
+    kd.mkdir(exist_ok=True)
+    (kd / WORK_NAME).write_text(work_html(Path(seed_path).read_text(encoding="utf-8")), encoding="utf-8")
+    (kd / LAYER_NAME).write_text(layer_js(), encoding="utf-8")
+    (kd / DATA_NAME).write_text(data_js(inst), encoding="utf-8")
+    (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"]), encoding="utf-8")
+    z = Path(pkg) / f"{PROFILE}_R{n}_코파일럿.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in (START_NAME, WORK_NAME, LAYER_NAME, DATA_NAME):
+            zf.write(kd / f, f)
+    return z
+
+
+def assemble_upload(files: dict, kit: Path) -> tuple[str, list]:
+    """files = {name: text} dropped by the person. Returns one self-contained HTML + check list [{ok, what, fix}]."""
+    html_name = next((k for k, v in files.items() if k.lower().endswith((".html", ".htm")) and "<script" in v), None)
+    if not html_name:
+        raise ValueError("HTML 파일이 없습니다 (작업본.html)")
+    html = files[html_name]
+    layer = next((v for k, v in files.items() if k.lower().endswith(".js") and "PIDIO_LAYER" in v), None)
+    data = next((v for k, v in files.items() if k.lower().endswith(".js") and "PIDIO_INST =" in v), None)
+    ours_data = (Path(kit) / DATA_NAME).read_text(encoding="utf-8") if (Path(kit) / DATA_NAME).exists() else None
+    ours_work = (Path(kit) / WORK_NAME).read_text(encoding="utf-8") if (Path(kit) / WORK_NAME).exists() else None
+    refs = f'src="{LAYER_NAME}"' in html
+    if refs and not layer:
+        raise ValueError(f"{html_name}이 {LAYER_NAME}을 씁니다 - {LAYER_NAME}도 같이 끌어다 놓으세요")
+    checks = []
+    if refs:
+        checks.append({"ok": html == ours_work, "what": "작업본.html (배관 3D) 그대로" if html == ours_work else "작업본.html이 바뀌었습니다 - 배관 부분을 건드리지 않았는지 확인",
+                       "fix": f"{WORK_NAME}은 고치지 말고, 바꾼 내용은 {LAYER_NAME}에서 하세요. {WORK_NAME}은 받은 그대로 되돌리세요."})
+        d_ok = data is None or data == ours_data
+        checks.append({"ok": d_ok, "what": "그릴 데이터 그대로" if d_ok else "inst_data.js가 바뀌었습니다 - 앱의 원래 데이터로 넣었습니다",
+                       "fix": f"{DATA_NAME}은 고치지 마세요."})
+        data = ours_data if (data is None or not d_ok) else data
+        if data is None:
+            raise ValueError(f"{DATA_NAME}을 찾지 못했습니다 - 같이 끌어다 놓으세요")
+        html = html.replace(f'<script src="{DATA_NAME}"></script>', f"<script>{data}</script>", 1)
+        html = html.replace(f'<script src="{LAYER_NAME}"></script>', f"<script>{layer}</script>", 1)
+    code = layer or html
+    hooked = "PIDIO_LAYER(" in html and "window.PIDIO_LAYER =" in code
+    checks.append({"ok": hooked, "what": "계장 그리기 코드 연결됨" if hooked else "pid_io 그리기 코드가 연결돼 있지 않습니다 (코파일럿이 따로 그린 것으로 보임)",
+                   "fix": f"받은 {WORK_NAME}과 {LAYER_NAME}을 그대로 쓰고, 고칠 것은 {LAYER_NAME}에서만 고치세요."})
+    if layer:
+        ids = set(re.findall(r"\['(inst_\w+)'", layer))
+        extra, miss = sorted(ids - set(LAYER_IDS)), sorted(set(LAYER_IDS) - ids)
+        checks.append({"ok": not extra and not miss, "what": "계장 레이어 4개" if not extra and not miss else
+                       f"계장 레이어가 다릅니다 (더 있음 {', '.join(extra) or '-'} / 빠짐 {', '.join(miss) or '-'})",
+                       "fix": "레이어는 inst_tray · inst_cable · inst_jb · inst_support 4개만 남기세요."})
+    return html, checks
