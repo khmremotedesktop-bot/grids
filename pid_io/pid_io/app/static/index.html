@@ -388,8 +388,10 @@ async function renderLoop(data) {
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 구현 루프 ${last?`<span class="chip b">지금 ${last.round}판</span>`:""}</h2>
       <span style="display:flex;gap:8px;align-items:center"><label style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> 제출 zip 7종만</label><button class="btn" id="lpmk">${d.next}판 만들기</button></span></div>
     <p class="xnote">① <b>판 만들기</b> → 제출 zip을 회사 AI(코파일럿)에 넣어 3D를 그리게 함 ② 그려 온 3D HTML을 <b>올리기</b> → <b>3D 열기</b> ③ 3D 화면 오른쪽 아래 <b>📷 캡처 · 코멘트</b>로 이상한 곳을 찍어 표시하고 한 줄 적기 ④ 아래 코멘트를 보고 <b>다음 판에 반영</b> (그리는 방법) 또는 STEP 6~9에서 고친 뒤 <b>고쳤음</b> (배치·물량) ⑤ 다음 판 만들기. 마지막 판의 제출 zip을 냅니다.</p>
+    ${last?`<div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;margin:8px 0;font-size:13px;color:var(--sub)">
+      회사 AI가 그린 <b>3D HTML 파일을 여기로 끌어다 놓으세요</b> → ${last.round}판에 붙입니다 <span class="def">(다른 판에 붙이려면 아래 표의 그 줄 위에 놓기)</span></div>`:""}
     ${R.length?`<table class="mini"><tr><th>판</th><th>시각</th><th>리비전</th><th>그리는 규칙</th><th>회사 AI 3D</th><th>파일</th></tr>
-      ${R.map(r=>`<tr><td><b>${r.round}판</b></td><td style="font-size:12px">${esc(r.at)}</td><td class="mono" style="font-size:11px">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</td>
+      ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b></td><td style="font-size:12px">${esc(r.at)}</td><td class="mono" style="font-size:11px">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</td>
         <td style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}${r.applied_comments.length?`<br><span class="def">이번 반영 ${esc(r.applied_comments.join(", "))}</span>`:""}</td>
         <td>${r.ai3d?`<a class="btn sm" target="_blank" href="${V3(r.round,"ai3d")}">3D 열기 📷</a> `:""}<label class="btn sm line">${r.ai3d?"바꾸기":"올리기 (.html)"}<input type="file" accept=".html,.htm" data-lpai="${r.round}" style="display:none"></label></td>
         <td style="font-size:12px;white-space:nowrap"><a href="${F(r.round,"zip")}">제출 zip</a> · <a href="${F(r.round,"prompt")}">프롬프트</a> · <a href="${F(r.round,"summary")}">요약</a> · <a href="${F(r.round,"guide")}">코파일럿 안내</a> · <a target="_blank" href="${F(r.round,"markup")}">마크업</a> · <a target="_blank" href="${V3(r.round,"ref3d")}">참고 3D (우리 그림) 📷</a></td></tr>`).join("")}</table>`
@@ -424,9 +426,16 @@ async function renderLoop(data) {
   box.querySelectorAll("[data-lphold]").forEach(b => b.onclick = () => send({id:b.dataset.lphold, hold:true}));
   box.querySelectorAll("[data-lpdel]").forEach(b => b.onclick = () => confirm("이 코멘트를 지울까요?") && send({id:b.dataset.lpdel, delete:true}));
   box.querySelectorAll("[data-lpret]").forEach(b => b.onclick = () => confirm("이 규칙을 다음 판부터 뺄까요? (기록은 남습니다)") && send({id:b.dataset.lpret, retire:true}));
-  box.querySelectorAll("[data-lpai]").forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return;
-    try { const r = await api(P("loop/ai3d") + "?round=" + inp.dataset.lpai, {method:"POST", headers:{"X-Filename": encodeURIComponent(f.name)}, body: f});
-      toast(`${inp.dataset.lpai}판에 회사 AI 3D를 붙였습니다 - '3D 열기'로 보고 캡처 · 코멘트`); renderLoop(r); } catch(e) { toast(e.message, true); } });
+  const up3d = async (n, f) => { if (!f) return; if (!/\.html?$/i.test(f.name)) return toast("HTML 파일(.html)만 올릴 수 있습니다", true);
+    try { const r = await api(P("loop/ai3d") + "?round=" + n, {method:"POST", headers:{"X-Filename": encodeURIComponent(f.name)}, body: f});
+      toast(`${n}판에 회사 AI 3D를 붙였습니다 - '3D 열기 📷'로 보고 캡처 · 코멘트`); renderLoop(r); } catch(e) { toast(e.message, true); } };
+  box.querySelectorAll("[data-lpai]").forEach(inp => inp.onchange = () => up3d(inp.dataset.lpai, inp.files[0]));
+  const dropOn = (el, n) => { if (!el) return;                       // v13.11 drag & drop
+    el.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); el.style.background = "#fff3cd"; });
+    el.addEventListener("dragleave", () => { el.style.background = ""; });
+    el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.style.background = ""; up3d(n, e.dataTransfer.files[0]); }); };
+  if (last) dropOn($("#lpdz"), last.round);
+  box.querySelectorAll("[data-lpdrop]").forEach(tr => dropOn(tr, tr.dataset.lpdrop));
 }
 
 /* ---------------------------------------------------------------- v13.5 독립 검증 기대값 잠금 (STEP 10 패널 6) */
@@ -612,8 +621,11 @@ async function renderProjects(m) {
       ${d.projects.length ? `<table><tr><th>이름</th><th>생성</th><th>P&amp;ID</th><th>추출</th><th></th></tr>
       ${d.projects.map(p => `<tr class="click" data-n="${esc(p.name)}"><td><b>${esc(p.name)}</b></td><td>${esc(p.created||"")}</td>
         <td class="mono">${esc(p.files.pdf||"-")}</td><td>${p.extracted?`<span class="chip g">${esc(p.extracted)}</span>`:`<span class="chip">대기</span>`}</td>
-        <td style="text-align:right"><span class="btn sm line">열기</span></td></tr>`).join("")}</table>`
+        <td style="text-align:right;white-space:nowrap"><span class="btn sm line">열기</span> <button class="btn sm line" data-del="${esc(p.name)}" title="프로젝트 지우기 (휴지통으로)" style="color:var(--red)">지우기</button></td></tr>`).join("")}</table>`
       : `<div class="empty">아직 프로젝트가 없습니다. 오른쪽에서 새로 만드세요.</div>`}
+      ${(d.trash||[]).length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px">휴지통 ${d.trash.length} <span class="def">(지운 프로젝트 - 폴더 projects\\_휴지통)</span></summary>
+        <table class="mini">${d.trash.map(x=>`<tr><td>${esc(x.name)}</td><td style="font-size:12px">${esc(x.at)} 지움</td><td style="text-align:right"><button class="btn sm line" data-rs="${esc(x.dir)}">되살리기</button></td></tr>`).join("")}</table>
+        <p class="xnote">완전히 없애려면 탐색기에서 _휴지통 폴더 안을 지우세요.</p></details>`:""}
     </div>
     <div class="panel">
       <h2>새 프로젝트</h2>
@@ -622,6 +634,12 @@ async function renderProjects(m) {
       <button class="btn" id="mk">만들기</button>
     </div>
   </div>`;
+  m.querySelectorAll("[data-del]").forEach(b => b.onclick = async ev => { ev.stopPropagation(); const n = b.dataset.del;
+    const c = prompt(`'${n}' 프로젝트를 지웁니다.\n(휴지통으로 옮겨지고, 아래 '휴지통'에서 되살릴 수 있습니다)\n\n확인하려면 프로젝트 이름을 그대로 입력하세요:`);
+    if (c === null) return; if (c.trim() !== n) return toast("이름이 달라서 지우지 않았습니다", true);
+    try { await post("projects", {delete:n, confirm:c.trim()}); if (S.project === n) S.project = null; toast(`'${n}'을 휴지통으로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
+  m.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
+    try { const r = await post("projects", {restore:b.dataset.rs}); toast(`'${r.name}'을 되살렸습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
   m.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => { S.project = tr.dataset.n; S.summary=null; S.concept=null; S.review=null; S.impact=null; S.warmed=false; S.sel=null; go("extract"); });
   $("#mk").onclick = async () => {
     const n = $("#newname").value.trim(); if (!n) return toast("이름을 입력하세요", true);

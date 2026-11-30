@@ -58,6 +58,9 @@ def safe_name(name: str) -> str:
     return name[:80]
 
 
+TRASH = "_휴지통"                                      # deleted projects go here (restorable)
+
+
 def pdir(name: str) -> Path:
     d = (HOME / safe_name(name)).resolve()
     if HOME not in d.parents:
@@ -2260,8 +2263,30 @@ class H(BaseHTTPRequestHandler):
                             mm = json.loads((d / "project.json").read_text(encoding="utf-8"))
                             out.append({"name": d.name, "created": mm.get("created"), "extracted": mm.get("extracted"),
                                         "files": mm.get("files", {})})
-                    return self._send(200, {"projects": out, "home": str(HOME)})
-                create_project(self._json()["name"])
+                    tr = HOME / TRASH
+                    trash = [{"dir": d.name, "name": re.sub(r"_\d{8}_\d{6}$", "", d.name), "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(d.stat().st_mtime))}
+                             for d in sorted(tr.iterdir(), reverse=True) if (d / "project.json").exists()] if tr.exists() else []
+                    return self._send(200, {"projects": out, "home": str(HOME), "trash": trash})
+                b = self._json()
+                if b.get("delete"):                          # v13.11: delete = move to projects/_휴지통 (can be restored)
+                    if b.get("confirm") != b["delete"]:
+                        raise ValueError("확인용 이름이 다릅니다")
+                    d = pdir(b["delete"])
+                    if not (d / "project.json").exists():
+                        raise ValueError("프로젝트가 없습니다")
+                    (HOME / TRASH).mkdir(exist_ok=True)
+                    shutil.move(str(d), str(HOME / TRASH / f"{d.name}_{time.strftime('%Y%m%d_%H%M%S')}"))
+                    return self._send(200, {"ok": True})
+                if b.get("restore"):
+                    src = (HOME / TRASH / Path(b["restore"]).name)
+                    name = re.sub(r"_\d{8}_\d{6}$", "", src.name)
+                    if not src.exists():
+                        raise ValueError("휴지통에 없습니다")
+                    if (HOME / name).exists():
+                        raise ValueError(f"같은 이름 '{name}' 프로젝트가 이미 있습니다")
+                    shutil.move(str(src), str(HOME / name))
+                    return self._send(200, {"ok": True, "name": name})
+                create_project(b["name"])
                 return self._send(200, {"ok": True})
             if parts[1:] == ["ping"]:
                 LAST_PING[0] = time.time()
