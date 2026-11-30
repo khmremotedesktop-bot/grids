@@ -734,9 +734,69 @@ DATA_NAME = "inst_data.js"           # 그릴 데이터 (window.PIDIO_INST) - �
 START_NAME = "시작하세요.md"
 KIT_START = "<!--pidio:start-->"
 KIT_END = "<!--pidio:end-->"
-HOOK = ("/*pidio-hook*/ if (window.PIDIO_LAYER) window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, camera, controls, "
+HOOK = ("/*pidio-hook*/ try { if (window.PIDIO_LAYER) window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state, clipPlane, camera, controls, "
         "popup, esc, focusOn, tween, hidePopup, requestShadow, getShowPopup: () => showPopup, setShowPopup: f => { showPopup = f; }, "
-        "getApplyAppearance: () => applyAppearance, setApplyAppearance: f => { applyAppearance = f; } });")
+        "getApplyAppearance: () => applyAppearance, setApplyAppearance: f => { applyAppearance = f; } }); } "
+        "catch (e) { console.log('[pid_io] 정밀 연결 안 됨 (' + e.message + ') → 기본 연결'); }")
+# v13.18 기본 연결: any Three.js 3D. Three.js reports every Scene / WebGLRenderer it creates to window.__THREE_DEVTOOLS__
+# (the hook its devtools use); we catch them, wrap render() to learn the camera, and run the same drawing code
+# with small stand-ins for the Seed's panel / popup / material helpers.
+GENERIC_JS = r"""
+/* ---- pid_io 기본 연결 (배관 3D 구조가 달라도: Three.js 장면 · 카메라를 직접 찾아 붙임) ---- */
+(function () {
+  const DT = window.__THREE_DEVTOOLS__ || (window.__THREE_DEVTOOLS__ = new EventTarget());
+  const seen = { scenes: [], renderer: null, scene: null, camera: null };
+  DT.addEventListener('observe', ev => { const o = ev.detail; if (!o) return;
+    if (o.isScene) seen.scenes.push(o);
+    if (o.isWebGLRenderer && !seen.renderer) { seen.renderer = o; const r0 = o.render.bind(o);
+      o.render = function (sc, cam) { if (sc && sc.isScene && cam && cam.isCamera) { seen.scene = sc; seen.camera = cam; } return r0(sc, cam); }; } });
+  window.__PIDIO_SEEN = seen;
+  async function go() {
+    if (window.__pidioHooked || !window.PIDIO_LAYER || !window.PIDIO_INST) return;
+    if (!seen.scene || !seen.camera) { console.log('[pid_io] 3D 장면을 찾지 못함 - 기본 연결 불가'); return; }
+    let THREE = window.THREE;
+    if (!THREE || !THREE.Group) { try { THREE = await import('three'); } catch (e) { THREE = null; } }
+    if (!THREE || !THREE.Group) { console.log('[pid_io] three 모듈을 찾지 못함 - 기본 연결 불가'); return; }
+    const scene = seen.scene, camera = seen.camera, renderer = seen.renderer;
+    const css = document.createElement('style');
+    css.textContent = '#pidio-box{position:fixed;top:12px;right:12px;z-index:2147482000;background:rgba(15,23,42,.92);color:#e6eefc;border:1px solid #fbbf24;border-radius:10px;padding:8px 10px;font:13px system-ui,sans-serif;max-width:300px;max-height:70vh;overflow:auto}'
+      + '#pidio-box .row{display:flex;gap:6px;align-items:center;margin:3px 0}#pidio-box .btn{background:#1e293b;color:#e6eefc;border:1px solid #475569;border-radius:6px;padding:2px 6px;cursor:pointer;font:inherit}'
+      + '#pidio-pop{position:fixed;left:12px;top:12px;z-index:2147482001;background:rgba(15,23,42,.95);color:#e6eefc;border:1px solid #38bdf8;border-radius:10px;padding:10px;font:12.5px system-ui,sans-serif;max-width:380px;max-height:80vh;overflow:auto;display:none}'
+      + '#pidio-pop.show{display:block}#pidio-pop table{border-collapse:collapse}#pidio-pop td{padding:2px 6px;border-top:1px solid #334155;vertical-align:top}'
+      + '#pidio-pop .ph{display:flex;justify-content:space-between;gap:8px}#pidio-pop .k{opacity:.7;font-size:11px}#pidio-pop .t{font-weight:700}#pidio-pop .close{background:none;border:0;color:#e6eefc;cursor:pointer}';
+    document.head.appendChild(css);
+    const layerBox = document.createElement('div'); layerBox.id = 'pidio-box'; document.body.appendChild(layerBox);
+    const popup = document.createElement('div'); popup.id = 'pidio-pop'; document.body.appendChild(popup);
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: o.metal ?? 0.3, roughness: o.rough ?? 0.6,
+      emissive: o.emissive ?? 0x000000, transparent: !!o.transparent, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide, depthWrite: o.depthWrite ?? true });
+    let tw = null;
+    const tween = (pos, tgt) => { tw = { p0: camera.position.clone(), t0: (window.__pidioTarget || tgt).clone(), p1: pos.clone(), t1: tgt.clone(), k: 0 }; };
+    (function tick() { if (tw) { tw.k = Math.min(1, tw.k + 0.06); const e = tw.k * tw.k * (3 - 2 * tw.k);
+        camera.position.lerpVectors(tw.p0, tw.p1, e); const t = tw.t0.clone().lerp(tw.t1, e); camera.lookAt(t); window.__pidioTarget = t; if (tw.k >= 1) tw = null; }
+      requestAnimationFrame(tick); })();
+    const focusOn = (v, d = 30) => tween(v.clone().add(new THREE.Vector3(d * 0.6, d * 0.7, d * 0.6)), v);
+    const hidePopup = () => popup.classList.remove('show');
+    let showPopup = () => {};
+    const clickables = [];
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+    const cv = renderer.domElement;
+    cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+    cv.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+      ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(clickables.filter(o => { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; }), false)
+        .filter(x => !window.__pidClip || window.__pidClip(x.point))[0];
+      if (h && h.object.userData.pick) showPopup('inst', h.object.userData.pick.ref); });
+    const G = {};
+    window.__PIDIO_MODE = '기본';
+    window.PIDIO_LAYER({ THREE, scene, G, layerBox, mat, clickables, renderer, state: { section: false }, clipPlane: new THREE.Plane(),
+      camera, controls: null, popup, esc, focusOn, tween, hidePopup, requestShadow: null,
+      getShowPopup: () => showPopup, setShowPopup: f => { showPopup = f; }, getApplyAppearance: () => () => {}, setApplyAppearance: () => {} });
+    console.log('[pid_io] 기본 연결로 붙였습니다');
+  }
+  window.addEventListener('load', () => setTimeout(go, 2500));
+})();
+"""
 LAYER_IDS = ("inst_tray", "inst_cable", "inst_jb", "inst_support")
 
 
@@ -759,10 +819,11 @@ def layer_js() -> str:
             raise RuntimeError(f"inst_layer.js 변환 실패: {must!r} (twin.INJECT가 바뀜)")
     assert s.rstrip().endswith("}"), "INJECT end"
     s = s.rstrip()[:-1] + "};\n"
+    s = s.replace("window.PIDIO_LAYER = function (S) {\n", "window.PIDIO_LAYER = function (S) {\n  window.__pidioHooked = true; window.__PIDIO_MODE = window.__PIDIO_MODE || '정밀';\n", 1)
     head = ("/* pid_io 계장 그리기 코드 (inst_layer.js) - 작업본.html이 마지막 한 줄(pidio-hook)로 이 함수를 부릅니다.\n"
             "   코파일럿: 규칙은 이 파일만 고쳐서 반영합니다. 데이터는 window.PIDIO_INST (inst_data.js, 고치지 않음).\n"
             "   레이어는 4개만: inst_tray (트레이/트렌치) · inst_cable (케이블) · inst_jb (JB) · inst_support (서포트). */\n")
-    return head + s
+    return head + s + GENERIC_JS
 
 
 def inst_slim(inst: dict) -> dict:
@@ -783,16 +844,33 @@ def data_js(inst: dict) -> str:
 def work_html(seed: str) -> str:
     s = seed.replace("(!state.section || h.point.y <= state.sectionH)",
                      "(!state.section || h.point.y <= state.sectionH) && (!window.__pidClip || window.__pidClip(h.point))", 1)
-    i = s.find('<script type="module">')
-    if i < 0:
-        raise ValueError("배관 3D에 <script type=\"module\">이 없습니다")
-    j = s.find("</script>", i)
-    s = s[:j] + "\n" + HOOK + "\n" + s[j:]
     tag = f'{KIT_START}<script src="{DATA_NAME}"></script><script src="{LAYER_NAME}"></script>{KIT_END}\n'
-    return s[:i] + tag + s[i:]
+    i = s.find('<script type="module">')
+    if i >= 0 and attach_mode(seed) == "정밀":
+        j = s.find("</script>", i)
+        s = s[:j] + "\n" + HOOK + "\n" + s[j:]
+    h = s.lower().find("<head>")                    # our scripts first: the devtools hook must exist before three loads
+    k = h + 6 if h >= 0 else 0
+    return s[:k] + tag + s[k:]
 
 
-def start_md(project: str, n: int, rules: list, counts: dict) -> str:
+HOOK_NAMES = ("scene", "G", "layerBox", "clickables", "renderer", "state", "clipPlane", "camera", "controls", "popup", "esc")
+HOOK_FUNCS = ("mat", "focusOn", "tween", "hidePopup", "showPopup", "applyAppearance")
+
+
+def attach_mode(seed: str) -> str:
+    """정밀 = the Seed declares every name the hook uses (layer panel, popup, section view join in);
+    기본 = Three.js but other names (our own panel); 불가 = no Three.js."""
+    has_three = bool(re.search(r"""["']three["']\s*:|three(@[\d.]+)?/build/three|three\.module|THREE\.WebGLRenderer""", seed))
+    if not has_three:
+        return "불가"
+    mod = seed[seed.find('<script type="module">'):] if '<script type="module">' in seed else ""
+    ok = mod and all(re.search(r"\b(const|let|var)\s+" + n + r"\b", mod) for n in HOOK_NAMES) and \
+        all(re.search(r"\bfunction\s+" + n + r"\b", mod) for n in HOOK_FUNCS)
+    return "정밀" if ok else "기본"
+
+
+def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀") -> str:
     act = [r for r in rules if r.get("status") == "APPLIED" and r.get("kind") == "PROMPT" and r.get("rule_id")]
     L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", "",
          "이 폴더의 파일 4개:",
@@ -800,6 +878,8 @@ def start_md(project: str, n: int, rules: list, counts: dict) -> str:
          f"- `{LAYER_NAME}` — 계장 그리기 코드. **고칠 곳은 이 파일뿐입니다.**",
          f"- `{DATA_NAME}` — 그릴 데이터. 열어서 읽거나 옮겨 적지 말고, 고치지 마세요 (코드가 읽습니다).",
          f"- `{START_NAME}` — 이 안내.", "",
+         f"이번 배관 3D 연결: **{mode}**" + (" (레이어 목록 · 클릭 팝업 · 단면 보기까지 배관 3D에 같이 붙음)" if mode == "정밀" else
+                                          " (배관 3D 구조가 달라 오른쪽 위 pid_io 패널에 계장 레이어가 따로 뜸 - 정상)"), "",
          "## 할 일 (대화도 이 순서로 3번)",
          f"1. `{WORK_NAME}`을 브라우저로 엽니다. 왼쪽 레이어 목록에 **계장 4개**(트레이 / 트렌치 · 케이블 · JB · 서포트)가 있고, "
          "카메라를 멀리 빼도 **트레이 줄이 보이는지** 확인합니다. 안 보이거나 오류가 있으면 `" + LAYER_NAME + "`만 고쳐서 보이게 합니다.",
@@ -824,10 +904,11 @@ def start_md(project: str, n: int, rules: list, counts: dict) -> str:
 def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str) -> Path:
     kd = Path(pkg) / KIT_DIR
     kd.mkdir(exist_ok=True)
-    (kd / WORK_NAME).write_text(work_html(Path(seed_path).read_text(encoding="utf-8")), encoding="utf-8")
+    seed_txt = Path(seed_path).read_text(encoding="utf-8")
+    (kd / WORK_NAME).write_text(work_html(seed_txt), encoding="utf-8")
     (kd / LAYER_NAME).write_text(layer_js(), encoding="utf-8")
     (kd / DATA_NAME).write_text(data_js(inst), encoding="utf-8")
-    (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"]), encoding="utf-8")
+    (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"], attach_mode(seed_txt)), encoding="utf-8")
     z = Path(pkg) / f"{PROFILE}_R{n}_코파일럿.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in (START_NAME, WORK_NAME, LAYER_NAME, DATA_NAME):

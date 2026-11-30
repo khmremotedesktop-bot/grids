@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>다른 배관 3D (시험)</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"}}</script>
+<style>body{margin:0;overflow:hidden;background:#111}</style></head><body>
+<script type="module">
+import * as THREE from 'three';
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x202830);
+const cam = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.5, 5000); cam.position.set(150,160,180); cam.lookAt(60,0,20);
+const rend = new THREE.WebGLRenderer({antialias:true}); rend.setSize(innerWidth, innerHeight); document.body.appendChild(rend.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x334455, 2));
+const OBJ = [{"tag": "11-PK-101E", "x": 12.145000000000001, "z": 208.995, "w": 12.23, "d": 2.4099999999999966, "h": 3.0}, {"tag": "11-PK-101D", "x": 12.145000000000001, "z": 202.55, "w": 12.23, "d": 2.4199999999999875, "h": 3.0}, {"tag": "11-PK-101C", "x": 12.145000000000001, "z": 196.12, "w": 12.23, "d": 2.420000000000016, "h": 3.0}, {"tag": "11-PK-101B", "x": 12.145000000000001, "z": 189.69, "w": 12.23, "d": 2.420000000000016, "h": 3.0}, {"tag": "11-PK-101A", "x": 12.145000000000001, "z": 183.245, "w": 12.23, "d": 2.4099999999999966, "h": 3.0}, {"tag": "11-E-101", "x": 18.0, "z": 178.05, "w": 1.6599999999999966, "d": 1.6599999999999966, "h": 2.2}, {"tag": "11-D-101", "x": 11.995000000000001, "z": 178.035, "w": 1.0099999999999998, "d": 1.009999999999991, "h": 7.5}, {"tag": "11-P-101A/B", "x": 6.355, "z": 178.045, "w": 2.3099999999999996, "d": 4.310000000000002, "h": 1.6}, {"tag": "10-D-201", "x": 6.050000000000001, "z": 133.03, "w": 1.7000000000000002, "d": 1.6999999999999886, "h": 6.0}, {"tag": "10-PK-201A/B/C/D", "x": 21.965, "z": 134.885, "w": 6.93, "d": 49.03, "h": 4.5}, {"tag": "10-PK-301A", "x": 17.145, "z": 93.02000000000001, "w": 8.009999999999998, "d": 10.019999999999996, "h": 4.0}, {"tag": "10-PK-301B", "x": 26.155, "z": 93.02000000000001, "w": 7.989999999999998, "d": 10.019999999999996, "h": 4.0}, {"tag": "10-D-401", "x": 81.26500000000001, "z": -22.525, "w": 4.829999999999998, "d": 4.830000000000002, "h": 6.0}, {"tag": "10-PK-401A/B/C", "x": 89.28, "z": -39.54, "w": 32.0, "d": 8.0, "h": 4.5}], RK = [{"id": "A", "dir": "NS", "off": 0.0, "half": 4.5, "a0": -4.5, "a1": 211.12, "el": 11.0}, {"id": "C", "dir": "NS", "off": 87.8, "half": 4.5, "a0": -4.5, "a1": 153.97, "el": 11.0}, {"id": "EW", "dir": "EW", "off": 0.0, "half": 4.5, "a0": -33.0, "a1": 138.17999999999998, "el": 11.8}];
+for (const o of OBJ) { const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), new THREE.MeshStandardMaterial({color:0x6b8cae}));
+  m.position.set(o.x, o.h/2, o.z); m.name = o.tag; sc.add(m); }
+for (const r of RK) { const g = new THREE.Group(); g.userData = {type:'rack', id:r.id, cable_el:r.el}; g.name = 'Rack ' + r.id;
+  const L = r.a1 - r.a0, ns = r.dir === 'NS';
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(ns ? r.half*2 : L, 0.3, ns ? L : r.half*2), new THREE.MeshStandardMaterial({color:0xd4a017}));
+  beam.position.set(ns ? r.off : (r.a0+r.a1)/2, r.el - 0.3, ns ? (r.a0+r.a1)/2 : r.off); g.add(beam); sc.add(g); }
+(function loop(){ rend.render(sc, cam); requestAnimationFrame(loop); })();
+</script></body></html>

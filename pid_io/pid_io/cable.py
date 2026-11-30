@@ -34,6 +34,13 @@ def _io_items(io, form, sq, shield, forms):
             _sel(f"{io}_shield", f"{io} 차폐", SHIELD, shield)]
 
 
+ID_STYLES = ["단순 (JB-001)", "유닛 포함 (JB-10-DA-01)"]   # v13.18 numbering
+
+
+def simple_ids(v: dict) -> bool:
+    return str(v.get("id_style", ID_STYLES[0])).startswith("단순")
+
+
 SCHEMA = [
     {"id": "branch", "title": "IO별 케이블 (계기 → JB)",
      "lead": "계기 하나에서 JB까지 가는 분기 케이블입니다. IO 1점 = 1가닥.",
@@ -50,7 +57,10 @@ SCHEMA = [
                   _txt("COMM_spec", "RS-485 통신 케이블 사양", "RS-485 1P x 0.75SQ IS-OS",
                        "패키지를 동선으로 할 때, 그리고 MCC 통신 포트"),
                   _txt("ETH_spec", "Cu Ethernet 통신 케이블 사양", "CAT6A S/FTP 4P x 23AWG Armoured",
-                       "체크리스트 C03 = Cu Ethernet일 때 패키지 통신 포트")])},
+                       "체크리스트 C03 = Cu Ethernet일 때 패키지 통신 포트"),
+                  _sel("id_style", "번호 방식 (JB · 케이블 · 트레이 · 서포트)", ID_STYLES, ID_STYLES[0],
+                       "단순 = JB-001 · MC-001 · C-001 · TR-001 · UG-001 · PT-001 · SP-001 (유닛 번호 없음, 공통 규칙에 그대로 씀). "
+                       "유닛 포함 = 예전 방식 JB-10-DA-01 · TR-10-005. 바꾸면 번호로 저장된 결정(JB 이동 · 구간 크기)은 다시 해야 함")])},
     {"id": "multi", "title": "멀티 케이블 (JB → 룸)",
      "lead": "JB에 모인 페어가 멀티페어 케이블 하나로 랙을 타고 룸까지 갑니다. 페어 수(크기)와 스페어는 STEP 7 JB에서 정합니다.",
      "items": [
@@ -175,7 +185,9 @@ def load(pdir: Path) -> dict:
     f = Path(pdir) / "cable.json"
     s = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     ok = lambda k, v: k in ITEMS and (ITEMS[k]["type"] != "select" or v in ITEMS[k]["options"])   # renamed options -> default
-    return {"values": {**DEFAULTS, **{k: v for k, v in (s.get("values") or {}).items() if ok(k, v)}},
+    saved = s.get("values") or {}
+    legacy = {"id_style": ID_STYLES[1]} if f.exists() and saved and "id_style" not in saved and not s.get("new") else {}
+    return {"values": {**DEFAULTS, **legacy, **{k: v for k, v in saved.items() if ok(k, v)}},
             "trunk": dict(s.get("trunk") or {}), "preset": s.get("preset", "")}
 
 
@@ -440,6 +452,11 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
         k = used_no.get(no, 0) + 1
         used_no[no] = k
         return no if k == 1 else f"{no}-{k}"
+    simple, sid_n = simple_ids(v), {}
+
+    def sid(pre):                                          # v13.18 simple numbering: one running number per prefix
+        sid_n[pre] = sid_n.get(pre, 0) + 1
+        return f"{pre}-{sid_n[pre]:03d}"
 
     groups: dict[tuple, list] = {}
     mcc, comm = [], []
@@ -479,7 +496,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                     how += f" ({G.loc(ch[0])[1]})"
                     G.geo["pkgs"][area] = [round(p[0], 1), round(p[1], 1)]
             sl = SYS_LETTER.get(sys_, "M")
-            cables.append({"no": uniq(f"MC-{area}-{sl}{cls}" + (f"-{k:02d}" if len(members) > cap else "")),
+            cables.append({"no": uniq(sid("MC") if simple else f"MC-{area}-{sl}{cls}" + (f"-{k:02d}" if len(members) > cap else "")),
                            "kind": "패키지", "frm": f"{area} UCP", "frm_type": "패키지 제어반",
                            "to": room(sys_) if sys_ != "MIX" else room("DCS"), "to_type": "룸", "spec": spec,
                            "io": CLS_NAME[cls], "system": sys_, "is": "IS" if is_ else "Non-IS",
@@ -519,7 +536,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
         base = f"JB-{area}-{sl}{cls}{'I' if is_ else ''}"
         for k, bx in enumerate(bl, 1):
             ch = bx["rows"]
-            jb = base + (f"-{k:02d}" if route != "pkg" or len(bl) > 1 else "")
+            jb = sid("JB") if simple else base + (f"-{k:02d}" if route != "pkg" or len(bl) > 1 else "")
             size, msize = JB.size_for(len(ch), v)
             moved = False
             if jb in moves and moves[jb] in slot_by:
@@ -528,7 +545,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                 bx["how"], moved = f"사용자 이동: {s_['label']}", True
             mshield = v["multi_shield_A"] if cls in ("A", "R", "X") else v["multi_shield_D"]
             room_ = room(sys_) if sys_ != "MIX" else room("DCS")
-            mc = "MC-" + jb[3:]
+            mc = sid("MC") if simple else "MC-" + jb[3:]
             tl = _trunk(area if route != "pkg" else (ch[0].unit or "00"), v, trunk)
             how = f"JB→룸 {tl:g}m 가정" + (" (유닛별 값)" if area in trunk else "")
             pj = bx.get("pos") if G else None
@@ -557,7 +574,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                     hh = max(G.h(pi[0], pj), float(v["field_min"]))
                     zz = G.zb()
                     fl, how_f = hh + zz, f"PLOT 수평 {hh:.0f}m + 높이 {zz:.1f}m (계기 위치: {pi[1]})"
-                cables.append({"no": uniq(f"C-{r.tag}"), "kind": "분기", "frm": r.tag, "frm_type": "계기",
+                cables.append({"no": uniq(sid("C") if simple else f"C-{r.tag}"), "kind": "분기", "frm": r.tag, "frm_type": "계기",
                                "to": jb, "to_type": "JB", "spec": spec, "io": r.io, "system": r.system,
                                "is": "IS" if is_ else "Non-IS", "length": _round_len(fl, v),
                                "area": area, "dwg": r.dwg, "coord": r.coord, "unit": r.unit,
@@ -591,7 +608,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                     ch = members[i:i + cap]
                     size = _std(int(math.ceil(len(ch) * (1 + spare) - 1e-9)))
                     spec = _spec(f"{size}P", v["mcc_sq"], v["multi_shield_D"])
-                    cables.append({"no": uniq(f"MC-{src}-{SYS_LETTER.get(sys_, 'M')}{cls}-{k:02d}"), "kind": "MCC",
+                    cables.append({"no": uniq(sid("MC") if simple else f"MC-{src}-{SYS_LETTER.get(sys_, 'M')}{cls}-{k:02d}"), "kind": "MCC",
                                    "frm": src, "frm_type": src, "to": room(sys_) if sys_ != "MIX" else room("DCS"),
                                    "to_type": "룸", "spec": spec, "io": CLS_NAME[cls], "system": sys_, "is": "Non-IS",
                                    "length": _round_len(mlen, v), "area": "MCC", "dwg": "",
@@ -632,7 +649,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                 tl, how = G.run(p, float(v["jb_el"]), float(v["room_el"]), "comm", f"COMM {src}")
         fo = r.location != "MCC" and v["comm_pkg"].startswith("광")
         eth = r.location != "MCC" and v["comm_pkg"].startswith("Cu")
-        cables.append({"no": uniq(f"{'FO' if fo else 'CB'}-{r.tag}"), "kind": "통신", "frm": src,
+        cables.append({"no": uniq(sid("FO" if fo else "CB") if simple else f"{'FO' if fo else 'CB'}-{r.tag}"), "kind": "통신", "frm": src,
                        "frm_type": "MCC" if r.location == "MCC" else "패키지", "to": room(r.system if r.system in SYS_LETTER else "DCS"),
                        "to_type": "룸", "spec": v["FO_spec"] if fo else v["ETH_spec"] if eth else v["COMM_spec"], "io": r.io, "system": r.system, "is": "Non-IS",
                        "length": _round_len(tl, v), "area": area, "dwg": r.dwg, "coord": r.coord, "unit": r.unit,

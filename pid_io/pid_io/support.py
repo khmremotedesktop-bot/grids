@@ -443,7 +443,7 @@ def build(tray, v, m_per_pt=None, dec=None, obstacles=None):
         u = p_[1] if len(p_) >= 3 else "00"
         p = pre[s["type"]]
         num[(p, u)] += 1
-        s["no"] = f"{p}-{u}-{num[(p, u)]:03d}"
+        s["no"] = f"{p}-{sum(x for k_, x in num.items() if k_[0] == p):03d}" if str(v.get("id_style", "단순")).startswith("단순") else f"{p}-{u}-{num[(p, u)]:03d}"
         s["typical"] = typical(s["type"], v) if s["type"] not in ("RC", "UM", "UP") else ""
         mm, bp, an, cl = members(s["type"], s.get("width", 300), s.get("tiers", 1),
                                  s["el"] if s["type"] in ("L", "T", "H") else 0, v)

@@ -526,6 +526,46 @@ async function renderLoop(data) {
   box.querySelectorAll("[data-lpdrop]").forEach(tr => dropOn(tr, tr.dataset.lpdrop));
 }
 
+/* ---------------------------------------------------------------- v13.18 3D 읽기 · 좌표 맞추기 (어떤 배관 3D든) */
+function seedTool(d, m) {
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;padding:14px;box-sizing:border-box";
+  ov.innerHTML = `<div class="panel" style="flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">3D 읽기 · 좌표 맞추기</b>
+      <span style="display:flex;gap:6px"><button class="btn sm" id="sdscan">① 3D에서 장비 · 랙 읽기</button><button class="btn sm line" id="sdclose">닫기</button></span></div>
+    <div id="sdmsg" class="def" style="font-size:12.5px">배관 3D가 열리면 ①을 누르세요. 물체 이름 · userData에 장비 태그와 랙 표시가 있으면 자동으로 읽습니다. 못 읽으면 ②처럼 직접 찍으세요.</div>
+    <div style="font-size:12.5px"><b>② 직접 찍기</b>: 왼쪽 PLOT에서 장비를 <b>클릭</b> → 오른쪽 3D에서 같은 장비를 <b>더블클릭</b>. 2~3개면 됩니다 (서로 멀리 떨어진 장비로).
+      <span id="sdpairs"></span> <button class="btn sm" id="sdsave" disabled>짝 저장</button></div>
+    <div style="flex:1;display:flex;gap:8px;min-height:0">
+      <div style="flex:1;overflow:auto;border:1px solid var(--line-l);position:relative" id="sdplotw"><img id="sdplot" src="/api/${P("plot_png")}" style="display:block;max-width:none;cursor:crosshair"></div>
+      <iframe id="sdframe" src="/api/${P("twin/seedview")}" style="flex:1.3;border:1px solid var(--line-l);min-width:0"></iframe></div></div>`;
+  document.body.appendChild(ov);
+  const msg = t => ov.querySelector("#sdmsg").innerHTML = t, pairs = []; let pend = null, scanned = null;
+  const img = ov.querySelector("#sdplot"), wrap = ov.querySelector("#sdplotw"), fr = ov.querySelector("#sdframe");
+  const dot = (x, y, txt, col) => { const e = document.createElement("div"); e.className = "sddot";
+    e.style.cssText = `position:absolute;left:${x-6}px;top:${y-6}px;width:12px;height:12px;border-radius:50%;background:${col};border:2px solid #fff;font:bold 11px sans-serif;color:${col}`;
+    e.innerHTML = `<span style="position:absolute;left:14px;top:-3px;white-space:nowrap;background:#fff;padding:0 3px">${txt}</span>`; wrap.appendChild(e); };
+  const redraw = () => { wrap.querySelectorAll(".sddot").forEach(e => e.remove());
+    const k = img.clientWidth / (d.plot_size ? d.plot_size[0] : img.naturalWidth);
+    pairs.forEach((a, i) => dot(a.plot[0] * k, a.plot[1] * k, `${i+1}${a.tag?" "+a.tag:""}`, "#16a34a"));
+    if (pend) dot(pend[0] * k, pend[1] * k, "3D에서 더블클릭", "#dc2626");
+    ov.querySelector("#sdpairs").textContent = pairs.length ? `짝 ${pairs.length}개` : ""; ov.querySelector("#sdsave").disabled = pairs.length < 2; };
+  img.onclick = e => { const k = (d.plot_size ? d.plot_size[0] : img.naturalWidth) / img.clientWidth; pend = [+(e.offsetX * k).toFixed(1), +(e.offsetY * k).toFixed(1)]; redraw(); };
+  const onMsg = ev => { const x = ev.data || {}; if (x.pidio === "ready") msg("배관 3D가 열렸습니다. ①을 누르거나 ②로 직접 찍으세요.");
+    if (x.pidio === "pick") { if (!pend) return toast("먼저 왼쪽 PLOT에서 같은 장비를 클릭하세요", true);
+      pairs.push({plot: pend, model: [x.p[0], x.p[2]], tag: x.tag}); pend = null; redraw(); }
+    if (x.pidio === "scan") { const r = x.data || {}; if (r.error) return msg(`⚠ ${esc(r.error)}`);
+      scanned = r; msg(`3D에서 읽음: 장비 <b>${r.equipment.length}</b>개 · 랙 <b>${r.racks.length}</b>개${r.equipment.length?` (예: ${esc(r.equipment.slice(0,5).map(e=>e.tag).join(", "))})`:""} `
+        + (r.equipment.length >= 2 ? `<button class="btn sm" id="sdscsave">이걸로 저장</button>` : " - 장비가 2개 미만이라 ②로 직접 찍어 주세요")
+        + (d.base && d.base.source === "코드" ? ` <span class="def">(이 배관 3D는 코드에서 이미 읽고 있어 저장해도 코드 쪽을 씁니다)</span>` : ""));
+      const sb = ov.querySelector("#sdscsave"); if (sb) sb.onclick = async () => { try { await post(P("twin/scene"), scanned); toast("3D에서 읽은 장비 · 랙을 저장했습니다"); } catch(e) { toast(e.message, true); } }; } };
+  window.addEventListener("message", onMsg);
+  img.onload = redraw;
+  ov.querySelector("#sdscan").onclick = () => { msg("읽는 중…"); fr.contentWindow.postMessage({pidio:"scan"}, "*"); };
+  ov.querySelector("#sdsave").onclick = async () => { try { await post(P("twin/manual"), {pairs}); toast(`짝 ${pairs.length}개를 저장했습니다 - 좌표 맞춤에 씁니다`); } catch(e) { toast(e.message, true); } };
+  ov.querySelector("#sdclose").onclick = () => { window.removeEventListener("message", onMsg); ov.remove(); renderTwin(m); };
+}
+
 /* ---------------------------------------------------------------- v13.5 독립 검증 기대값 잠금 (STEP 10 패널 6) */
 const VP = {open:null};
 async function renderVPlan(data) {
@@ -2245,6 +2285,10 @@ async function renderTwin(m) {
     <div class="panel"><h2>1. 배관 3D 모델 (Seed)</h2>
       <div class="kv"><span>${d.model?`<b class="mono">${esc(d.model)}</b>`:"아직 없음"}</span><label class="btn sm line">${d.model?"다른 파일":"파일 선택 (.html)"}<input type="file" accept=".html,.htm" id="twup" style="display:none"></label></div>
       ${b?`<div style="font-size:12.5px;color:var(--sub);margin-top:6px">${esc(b.title)} · Three.js ${esc(b.three)} · 장비 ${b.equipment} · 랙 ${b.racks.map(r=>`${esc(r.id)}(${r.dir}, 케이블 단 EL ${r.cable_el} m)`).join(", ")}${b.dx_e?` · 로드 시 동쪽 이동 ${b.dx_e} m 반영`:""} · SHA-256 ${esc(b.sha256.slice(0,12))}…</div>`:""}
+      ${b?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12.5px">
+        <span class="chip ${b.attach==="정밀"?"g":b.attach==="기본"?"b":"r"}" title="정밀 = 레이어 목록 · 팝업 · 단면까지 같이 / 기본 = 구조가 달라도 장면만 찾아 붙임(우리 패널) / 불가 = Three.js 아님">연결: ${esc(b.attach||"-")}</span>
+        <span class="chip">장비 · 랙 읽은 곳: ${esc(b.source||"없음")}</span>${b.manual?`<span class="chip b">직접 찍은 짝 ${b.manual}</span>`:""}
+        <button class="btn sm" id="twseed">3D 읽기 · 좌표 맞추기</button><a class="btn sm line" href="/api/${P("twin/promise")}">배관팀 약속서 받기</a></div>`:""}
       ${d.error?`<p style="color:var(--red)">${esc(d.error)}</p>`:""}</div>
     ${f?`<div class="panel"><h2>2. 좌표 맞춤 (자동)</h2>
       <p class="xnote">같은 장비 태그 ${f.anchors}개와 랙 중심선 ${f.rack_anchors}개로 PLOT 좌표(pt)를 모델 좌표(m)로 맞췄습니다. 두 PLOT 리비전이 달라 수 m 차이는 정상입니다. 랙 위 트레이는 모델 랙 중심선·케이블 단 EL에 붙입니다.</p>
@@ -2314,6 +2358,7 @@ async function renderTwin(m) {
   if ($("#rvsend")) $("#rvsend").onclick = async () => { try { const r = await post(P("review3d"), {text: $("#rvtext").value});
       toast(`AI 리뷰 읽음 · 확인 ${r.checked.length} · 새 지적 ${r.added.length}${r.errors.length?` · 오류 ${r.errors.length}`:""}`); renderTwin(m); } catch(e) { toast(e.message, true); } };
   if ($("#twmk")) $("#twmk").onclick = () => loopMake(m);
+  if ($("#twseed")) $("#twseed").onclick = () => seedTool(d, m);
 }
 
 api("font").then(f => { const k = Object.keys(f.found||{}); $("#fontst").innerHTML = k.length

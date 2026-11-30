@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.17"                                      # pid_io version shown in handoff files
+VERSION = "v13.18"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -1478,7 +1478,12 @@ def twin_view(name: str):
         base = twin.parse_base(pdir(name) / "input" / files["model3d"])
         out["base"] = {k: base[k] for k in ("file", "sha256", "bytes", "three", "title", "dx_e", "refs")}
         out["base"]["equipment"] = len(base["equipment"])
+        out["base"]["source"] = base.get("source", "")
+        out["base"]["manual"] = len(base.get("manual") or [])
+        from .. import loop3d as LP
+        out["base"]["attach"] = LP.attach_mode((pdir(name) / "input" / files["model3d"]).read_text(encoding="utf-8", errors="replace"))
         out["base"]["racks"] = list(base["racks"].values())
+        out["plot_size"] = (plot_read(name) or {}).get("size")
         d3 = data_3d(name)
         out["fit"] = twin.fit(plot_read(name) or {}, d3["racks"], base)
     except Exception as e:                                 # noqa: BLE001
@@ -2910,6 +2915,32 @@ class H(BaseHTTPRequestHandler):
             if act == "basis_export" and method == "POST":
                 with CALC:
                     return self._send(200, export_basis(name, not self._json().get("quick")))
+            if act == "twin" and len(parts) > 4:            # v13.18 3D 읽기 · 좌표 맞추기
+                from .. import twin as TW
+                sub = parts[4]
+                files = meta(name).get("files", {})
+                if not files.get("model3d"):
+                    raise ValueError("배관 3D가 없습니다 - STEP 10 '1. 배관 3D 모델'에서 먼저 올리세요")
+                seed = pdir(name) / "input" / files["model3d"]
+                if sub == "seedview":
+                    return self._send(200, TW.reader_html(seed.read_text(encoding="utf-8", errors="replace")), "text/html; charset=utf-8")
+                if sub == "scene" and method == "POST":
+                    b = self._json()
+                    seed.with_suffix(".scene.json").write_text(json.dumps({"seed": seed.name, "at": time.strftime("%Y-%m-%d %H:%M"),
+                                                                            "equipment": b.get("equipment") or [], "racks": b.get("racks") or []},
+                                                                           ensure_ascii=False, indent=1), encoding="utf-8")
+                    return self._send(200, twin_view(name))
+                if sub == "manual" and method == "POST":
+                    b = self._json()
+                    pairs = [{"plot": a["plot"], "model": a["model"], "tag": a.get("tag", "")} for a in b.get("pairs") or []]
+                    (pdir(name) / "input" / "twin_manual.json").write_text(json.dumps({"seed": seed.name, "at": time.strftime("%Y-%m-%d %H:%M"),
+                                                                                        "pairs": pairs}, ensure_ascii=False, indent=1), encoding="utf-8")
+                    return self._send(200, twin_view(name))
+                if sub == "promise":
+                    from urllib.parse import quote as _q
+                    f = PROTO / "배관3D_인계약속.md"
+                    return self._send(200, f.read_bytes(), "text/markdown; charset=utf-8", {"Content-Disposition": f"attachment; filename*=UTF-8''{_q(f.name)}"})
+                return self._send(404, {"error": "unknown"})
             if act == "twin":
                 with CALC:
                     if method == "POST":
