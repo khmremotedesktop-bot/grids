@@ -43,12 +43,20 @@
   document.body.append(bt);
 
   // ---- v13.15 go to where a comment was made: saved camera view, else the object number via '계장 찾기'
+  // v13.18: always move the live 3D camera - saved view first, else the target object's position (from our data), else '계장 찾기'
+  const camGo = (p, t) => {
+    try { if (window.__PIDIO_VIEW) { window.__PIDIO_VIEW.go({ p, t }); return true; } } catch (e) { /* fall through */ }
+    return !!(window.__PIDIO_CAM && window.__PIDIO_CAM.go(p, t));
+  };
   const goTo = x => {
-    try { if (x.view && window.__PIDIO_VIEW) { window.__PIDIO_VIEW.go(x.view); return true; } } catch (e) { /* older 3D */ }
+    if (x.view && camGo(x.view.p, x.view.t)) return true;
+    if (x.pos) { const [px, py, pz] = x.pos; if (camGo([px + 22, py + 26, pz + 22], [px, py, pz])) return true; }
     const f = document.getElementById("instFind");
-    if (x.target && f) { f.value = x.target; f.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return true; }
+    if (x.target && f) { f.value = String(x.target).split(/[,\s]+/)[0].replace(/^CI-[A-Z]+:/, ""); f.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return true; }
     return false;
   };
+  const bigPic = src => { const o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;z-index:2147483002;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out";
+    o.innerHTML = `<img src="${src}" style="max-width:94vw;max-height:94vh;border-radius:8px">`; o.onclick = () => o.remove(); document.body.appendChild(o); };
   if (CFG.go) setTimeout(() => { if (!goTo(CFG.go)) console.log("[pid_io] 이 코멘트는 위치 기록이 없습니다"); }, 2500);
 
   // ---- v13.13 지난 판 코멘트: 이번 3D에서 고쳐졌나요? (반영 여부 확인)
@@ -62,13 +70,15 @@
       const left = prev.filter(x => !x.done);
       pv.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#fbbf24">지난 판 코멘트 ${left.length}개 - 고쳐졌나요?</b><button type="button" id="pv-min" style="background:none;border:0;color:#e6eefc;cursor:pointer;font-size:16px">–</button></div>` +
         (left.length ? left.map(x => `<div style="border-top:1px solid #334155;margin-top:8px;padding-top:8px">
-          ${x.img ? `<img src="${x.img}" data-go="${x.id}" title="눌러서 그 위치로" style="width:100%;border-radius:6px;cursor:pointer">` : ""}
+          ${x.img ? `<img src="${x.img}" data-go="${x.id}" title="눌러서 크게 보기" style="width:100%;border-radius:6px;cursor:zoom-in">` : ""}
           <div style="margin:4px 0">${x.again ? '<b style="color:#fca5a5">지난번에도 안 고쳐짐 · </b>' : ""}"${(x.text || "").replace(/</g, "&lt;")}"${x.target ? ` <span style="opacity:.7">(${x.target.replace(/</g, "&lt;")})</span>` : ""}</div>
-          ${x.view || x.target ? `<button type="button" data-go="${x.id}" style="background:#1e3a8a;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">📍 그 위치로</button> ` : ""}<button type="button" data-ok="${x.id}" style="background:#065f46;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">✓ 고쳐짐</button>
+          ${x.view || x.pos || x.target ? `<button type="button" data-go="${x.id}" style="background:#1e3a8a;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">📍 그 위치로</button> ` : ""}<button type="button" data-ok="${x.id}" style="background:#065f46;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">✓ 고쳐짐</button>
           <button type="button" data-no="${x.id}" style="background:#7f1d1d;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer">✗ 안 고쳐짐</button></div>`).join("")
           : `<div style="margin-top:8px">다 확인했습니다. 안 고쳐진 것은 다음 판 프롬프트에서 강조됩니다.</div>`);
       pv.querySelector("#pv-min").onclick = () => { const b = [...pv.children].slice(1); const hid = b[0] && b[0].style.display === "none"; b.forEach(e => e.style.display = hid ? "" : "none"); };
-      pv.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const x = prev.find(y => y.id === b.dataset.go); if (x && !goTo(x) && x.img) window.open(x.img); });
+      pv.querySelectorAll("button[data-go]").forEach(b => b.onclick = () => { const x = prev.find(y => y.id === b.dataset.go);
+        if (x && !goTo(x)) alert("이 코멘트는 위치를 알 수 없습니다 (카메라 기록 · 대상 번호 없음)"); });
+      pv.querySelectorAll("img[data-go]").forEach(im => im.onclick = () => bigPic(im.src));
       pv.querySelectorAll("[data-ok],[data-no]").forEach(b => b.onclick = async () => {
         const id = b.dataset.ok || b.dataset.no, ok = !!b.dataset.ok;
         try { const r = await fetch(CFG.api + "/loop/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, round: CFG.round, ok, by: by() }) });
@@ -96,7 +106,7 @@
 
   let shotView = null;
   bt.onclick = () => requestAnimationFrame(() => {
-    try { shotView = window.__PIDIO_VIEW ? window.__PIDIO_VIEW.get() : null; } catch (e) { shotView = null; }
+    try { shotView = window.__PIDIO_VIEW ? window.__PIDIO_VIEW.get() : (window.__PIDIO_CAM ? window.__PIDIO_CAM.get() : null); } catch (e) { shotView = null; }
     const url = grab();
     if (!url) { alert("화면을 캡처하지 못했습니다 (3D 화면을 찾지 못함)."); return; }
     const img = new Image(); img.onload = () => open(img); img.src = url;

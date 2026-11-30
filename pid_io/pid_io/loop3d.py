@@ -243,10 +243,54 @@ HEAD_PATCH = ("<script>/* pid_io: keep the WebGL picture so the capture button c
               "return g.call(this,t,o);};})();</script>")
 
 
+# v13.18 camera of ANY Three.js 3D (no names needed): Scene / WebGLRenderer come through the devtools hook, render() tells the
+# camera, and camera.lookAt(v) - which OrbitControls calls every frame with its own target - tells the controls' target.
+CAM_PATCH = r"""<script>/* pid_io: find the 3D camera so '📍 그 위치로' can fly there */(function(){
+const DT=window.__THREE_DEVTOOLS__||(window.__THREE_DEVTOOLS__=new EventTarget());const C={cam:null,tgt:null,sc:null,r0:null,last:null};
+DT.addEventListener('observe',ev=>{const o=ev.detail;if(!o||!o.isWebGLRenderer||C.r)return;C.r=o;const r0=o.render.bind(o);C.r0=r0;
+o.render=function(sc,cam){if(sc&&sc.isScene)C.sc=sc;if(cam&&cam.isCamera&&cam!==C.cam){C.cam=cam;const l0=cam.lookAt.bind(cam);
+cam.lookAt=function(x,y,z){if(x&&x.isVector3)C.tgt=x;return l0(x,y,z);};}return r0(sc,cam);};});
+const L=(a,b,e)=>a.map((v,i)=>v+(b[i]-v)*e);
+window.__PIDIO_CAM={get:()=>C.cam?{p:C.cam.position.toArray().map(n=>+n.toFixed(2)),t:(C.tgt?C.tgt.toArray():(C.last||[0,0,0])).map(n=>+(+n).toFixed(2))}:null,
+go:(p,t)=>{if(!C.cam)return false;const g=window.__PIDIO_CAM.get(),s0=performance.now();
+(function step(){const k=Math.min(1,(performance.now()-s0)/700),e=k*k*(3-2*k),P=L(g.p,p,e),T=L(g.t,t,e);
+C.cam.position.set(P[0],P[1],P[2]);if(C.tgt&&C.tgt.set)C.tgt.set(T[0],T[1],T[2]);C.cam.lookAt(T[0],T[1],T[2]);C.last=T;
+if(C.sc&&C.r0)C.r0(C.sc,C.cam);if(k<1)requestAnimationFrame(step);})();return true;}};})();</script>"""
+
+
+def obj_points(pkg: Path) -> dict:
+    """object id -> [x, y, z] in the 3D frame, from the round's model data (tray = midpoint). Both 'CI-JB:JB-001' and 'JB-001'."""
+    out = {}
+    for mj in sorted((Path(pkg) / "model").glob("*.json")):
+        try:
+            recs = json.loads(mj.read_text(encoding="utf-8")).get("records") or []
+        except Exception:                                  # noqa: BLE001
+            continue
+        for r in recs:
+            g = r.get("geometry") or {}
+            p = g.get("point") or ([(a + b) / 2 for a, b in zip(g["a"], g["b"])] if g.get("a") and g.get("b") else None)
+            if not p and g.get("polyline"):
+                p = g["polyline"][len(g["polyline"]) // 2]
+            if p:
+                oid = r.get("object_id", "")
+                out[oid] = [round(float(v), 2) for v in p]
+                if ":" in oid:
+                    out.setdefault(oid.split(":", 1)[1], out[oid])
+    return out
+
+
+def target_point(points: dict, target: str):
+    for t in re.split(r"[,\s]+", target or ""):
+        t = t.strip()
+        if t and t in points:
+            return points[t]
+    return None
+
+
 def with_capture(html: str, cfg: dict) -> str:
     """the 3D HTML as the app opens it: + the capture / comment button (the file itself is not changed)."""
     i = html.lower().find("<head>")
-    html = html[:i + 6] + HEAD_PATCH + html[i + 6:] if i >= 0 else HEAD_PATCH + html
+    html = html[:i + 6] + HEAD_PATCH + CAM_PATCH + html[i + 6:] if i >= 0 else HEAD_PATCH + CAM_PATCH + html
     tail = (f"<script>window.__PIDIO_CAP__={json.dumps(cfg, ensure_ascii=False)};</script>"
             f"<script>{CAPTURE_JS.read_text(encoding='utf-8')}</script>")
     j = html.lower().rfind("</body>")
