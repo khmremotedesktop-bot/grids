@@ -465,7 +465,12 @@ async function renderLoop(data) {
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="wzapply">반영하고 ${d.next}판 만들기</button><button class="btn line" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`
       : `<p>남은 코멘트가 없습니다. 3D가 괜찮으면 <b>완성</b>, 더 볼 게 있으면 2단계로 돌아가세요.</p>
         <div style="display:flex;gap:8px"><button class="btn" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`;
-  else card = `<p><b>${N}판으로 완성</b>했습니다 (${esc(fin.at)}). 제출 묶음 = 최종 3D HTML + 7종 + Base 요약 + 3D 검토 기록 + 공통 프로토콜.</p>
+  else card = `<p><b>${N}판으로 완성</b>했습니다 (${esc(fin.at)}). 설계실 제출 묶음 = 회사 가이드 Rev.6 구조 그대로:</p>
+      <div class="mono" style="font-size:12px;line-height:1.6;background:var(--bg2,#f4f6f8);padding:8px 10px;margin:6px 0">${esc(fin.package||"T1-CI_…")}/<br>
+        &nbsp;&nbsp;00~06 (표준 7종)<br>&nbsp;&nbsp;model/ &nbsp;&nbsp;&nbsp;최종 3D (회사 AI ${N}판) + STRUCTURED_MODEL_DATA<br>
+        &nbsp;&nbsp;evidence/ 실행 기록 · 보정 이력 · 점검 · Base 요약 · 3D 검토기록 · 공통 프로토콜 · pid_io 참고 모델<br>&nbsp;&nbsp;checkpoint_T1-CI_….json</div>
+      ${fin.check_fail ? (fin.check_fail.length ? `<p style="color:#b45309">형식 검사 FAIL ${fin.check_fail.length}: ${esc(fin.check_fail.slice(0,5).join(" · "))}</p>`
+        : `<p style="color:#15803d">✓ 형식 검사 FAIL 0 (7종 · model/ 해시 · 크기 · 참조). 승인 · 독립 검증은 사람 몫이라 DRAFT_NOT_READY로 나갑니다.</p>`) : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/${P("loop/final")}">제출 zip 받기</a><a class="btn line" target="_blank" href="${V3(N,"ai3d")}">최종 3D 보기</a><a class="btn line" target="_blank" href="/api/${P("loop/reviewlog")}">3D 검토 기록 보기</a></div>
       <p class="def" style="margin-top:8px"><a id="wzfold" style="cursor:pointer;color:var(--blue)">📂 제출 폴더 열기</a> (${esc(fin.dir)}) · 더 고치려면 <a id="wzreopen" style="cursor:pointer;color:var(--blue)">완성 풀고 3단계로</a></p>`;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 만들기 ${last?`<span class="chip b">${N}판</span>`:""}</h2>
