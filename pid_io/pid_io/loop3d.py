@@ -177,6 +177,24 @@ def set_check(pdir: Path, cid: str, n: int, ok: bool, by: str = "") -> dict:
     return c
 
 
+def project_rules(comments: list, project: str) -> tuple[str, dict]:
+    """v13.19 제출용 PROJECT_RULES: '이번만' (이 프로젝트) 규칙 - 내용 · 몇 판부터 · 판별로 지켜졌나. ('항상'은 COMMON_PROTOCOL)"""
+    rows = [c for c in comments if c.get("rule_id") and c.get("scope") != "공통"]
+    js = {"format": "pid_io-project-rules-1", "project": project, "made_at": now_iso(),
+          "how": "3D 코멘트 중 '이번만'으로 승인된 규칙. 이 프로젝트의 다음 판 코파일럿 zip(시작하세요.md)에만 들어감. '항상' 규칙은 COMMON_PROTOCOL.",
+          "rules": [{"rule_id": c["rule_id"], "text": c.get("rule_text") or c.get("text"), "for_copilot": c.get("computer_text") or "",
+                     "kind": c.get("kind"), "target": c.get("target") or "", "status": c.get("status"), "from_round": c.get("round_applied"),
+                     "kept_by_round": c.get("checks") or {}, "approved_by": c.get("approved_by") or "", "comment_id": c.get("id")} for c in rows]}
+    L = [f"# 이 프로젝트 규칙 (이번만) — {project}", "", js["how"], "",
+         "| 규칙 | 내용 | 대상 | 몇 판부터 | 지켜졌나 (판: ✓/✗) | 상태 |", "|---|---|---|---|---|---|"]
+    for r in js["rules"]:
+        kept = " ".join(f"{k}:{'✓' if v else '✗'}" for k, v in sorted(r["kept_by_round"].items(), key=lambda x: int(x[0]))) or "-"
+        L.append(f"| {r['rule_id']} | {str(r['text']).replace('|', '/')} | {r['target']} | {r['from_round'] or '-'} | {kept} | {r['status']} |")
+    if not js["rules"]:
+        L.append("| - | 없음 | | | | |")
+    return "\n".join(L) + "\n", js
+
+
 def not_kept(c: dict) -> int | None:
     ck = c.get("checks") or {}
     if ck and ck[max(ck, key=int)] is False:
@@ -914,9 +932,13 @@ def attach_mode(seed: str) -> str:
     return "정밀" if ok else "기본"
 
 
-def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀") -> str:
+def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀", layer_from: int | None = None) -> str:
     act = [r for r in rules if r.get("status") == "APPLIED" and r.get("kind") == "PROMPT" and r.get("rule_id")]
-    L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", "",
+    L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", ""]
+    if layer_from is not None:
+        L += [f"> **이번 `{LAYER_NAME}`은 {layer_from}판에서 받아 들인 코드(지난 답안)입니다.** 이미 반영된 규칙은 그대로 두고, "
+              "아래에서 **(새)** 표시된 규칙과 ⚠ 표시(지난 판에 안 지켜짐)만 고치세요. 새로 짜지 마세요.", ""]
+    L += [
          "이 폴더의 파일 4개:",
          f"- `{WORK_NAME}` — 배관 3D 원본 + 계장 연결 두 군데. **고치지 마세요.**",
          f"- `{LAYER_NAME}` — 계장 그리기 코드. **고칠 곳은 이 파일뿐입니다.**",
@@ -937,7 +959,8 @@ def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정�
     if act:
         for r in act:
             nk = not_kept(r)
-            L.append(f"- **규칙 {int(r['rule_id'][3:])}**{' (대상 ' + r['target'] + ')' if r.get('target') else ''}: {r.get('computer_text') or r['rule_text']}"
+            new = " **(새)**" if (layer_from is not None and (r.get("round_applied") or 0) > layer_from) else ""
+            L.append(f"- **규칙 {int(r['rule_id'][3:])}**{new}{' (대상 ' + r['target'] + ')' if r.get('target') else ''}: {r.get('computer_text') or r['rule_text']}"
                      + (f" — ⚠ {nk}판에서 안 지켜졌습니다. 반드시 지키세요." if nk is not None else ""))
     else:
         L.append("- 없음")
@@ -945,14 +968,20 @@ def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정�
     return "\n".join(L) + "\n"
 
 
-def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str) -> Path:
+ACCEPTED_LAYER = "accepted_" + LAYER_NAME      # v13.19: the inst_layer.js the person dropped back for this 판 (그 판의 답안)
+
+
+def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str,
+             layer_code: str | None = None, layer_from: int | None = None) -> Path:
+    """layer_code = the previous 판's accepted inst_layer.js (지난 답안) - the new 판 starts from it, not from a blank page."""
     kd = Path(pkg) / KIT_DIR
     kd.mkdir(exist_ok=True)
     seed_txt = Path(seed_path).read_text(encoding="utf-8")
     (kd / WORK_NAME).write_text(work_html(seed_txt), encoding="utf-8")
-    (kd / LAYER_NAME).write_text(layer_js(), encoding="utf-8")
+    (kd / LAYER_NAME).write_text(layer_code or layer_js(), encoding="utf-8")
     (kd / DATA_NAME).write_text(data_js(inst), encoding="utf-8")
-    (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"], attach_mode(seed_txt)), encoding="utf-8")
+    (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"], attach_mode(seed_txt),
+                                          layer_from if layer_code else None), encoding="utf-8")
     z = Path(pkg) / f"{PROFILE}_R{n}_코파일럿.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in (START_NAME, WORK_NAME, LAYER_NAME, DATA_NAME):
