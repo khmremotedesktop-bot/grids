@@ -1,7 +1,6 @@
 @echo off
-chcp 65001 >nul
+rem ¹ÙÅÁÈ­¸é¿¡ '°èÀå IO »êÃâ' ¹Ù·Î°¡±â¸¦ ¸¸µì´Ï´Ù (¾ÆÀÌÄÜ Æ÷ÇÔ, Ã¢ ÃÖ¼ÒÈ­·Î ½ÇÇà). ÀÌ ÆÄÀÏÀº CP949(ANSI)·Î ÀúÀåÇÕ´Ï´Ù.
 cd /d "%~dp0"
-rem ë°”íƒ•í™”ë©´ì— 'ê³„ì¥ IO ì‚°ì¶œ' ë°”ë¡œê°€ê¸°ë¥¼ ë§Œë“­ë‹ˆë‹¤ (ì•„ì´ì½˜ í¬í•¨, ì°½ ìµœì†Œí™”ë¡œ ì‹¤í–‰)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\ê³„ì¥ IO ì‚°ì¶œ.lnk'); $s.TargetPath='%~dp0ì‹¤í–‰.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0pid_io\app\static\pid_io.ico'; $s.WindowStyle=7; $s.Save()"
-echo ë°”íƒ•í™”ë©´ì— 'ê³„ì¥ IO ì‚°ì¶œ' ë°”ë¡œê°€ê¸°ë¥¼ ë§Œë“¤ì—ˆìŠµë‹ˆë‹¤.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\°èÀå IO »êÃâ.lnk'); $s.TargetPath='%~dp0½ÇÇà.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0pid_io\app\static\pid_io.ico'; $s.WindowStyle=7; $s.Save()"
+echo ¹ÙÅÁÈ­¸é¿¡ '°èÀå IO »êÃâ' ¹Ù·Î°¡±â¸¦ ¸¸µé¾ú½À´Ï´Ù.
 pause
