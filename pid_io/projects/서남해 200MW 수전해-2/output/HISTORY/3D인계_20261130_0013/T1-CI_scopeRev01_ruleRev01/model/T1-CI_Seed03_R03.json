@@ -6,7 +6,7 @@
  "instruction_rev": "R9-G6",
  "scope_rev": "01",
  "rule_rev": "01",
- "model_rev": "02",
+ "model_rev": "03",
  "baseline_sha256": "35d0e456ad1bbb7fe95a8046adcd96e7c56fc52aba4f7aeafa1f9d498fd79f9a",
  "data_mode": "DELTA",
  "model_units": "m (외경 mm, 폭 m)",
@@ -14,7 +14,7 @@
   "coordinate_system_id": "CS-SEED",
   "plot_transform": "X = 0.15597·x_pt + -87.60 · Z = 0.15597·y_pt + -131.91 · Y = EL (cable tier on racks = model RK.cable)"
  },
- "composition_notes": "기준 Seed HTML의 <script type=\"module\"> 끝에 계장 레이어 블록(INST = 이 records의 geometry·attributes)을 붙이고, 클릭 필터 1줄을 MODIFY 기록대로 바꾸면 model/T1-CI_Seed03_R02.html과 같아짐 (pid_io twin.build_html). 배관 객체는 변경 없음.",
+ "composition_notes": "기준 Seed HTML의 <script type=\"module\"> 끝에 계장 레이어 블록(INST = 이 records의 geometry·attributes)을 붙이고, 클릭 필터 1줄을 MODIFY 기록대로 바꾸면 model/T1-CI_Seed03_R03.html과 같아짐 (pid_io twin.build_html). 배관 객체는 변경 없음.",
  "records": [
   {
    "object_id": "CI-INST:10-AT-0801",

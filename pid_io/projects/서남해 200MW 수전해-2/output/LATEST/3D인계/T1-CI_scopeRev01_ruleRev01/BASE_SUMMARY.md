@@ -1,44 +1,44 @@
-# Base 요약 — 계장 (T1-CI) · 서남해 200MW 수전해-2 · R0
+# Base 요약 — 계장 (T1-CI) · 서남해 200MW 수전해-2 · R1
 
-scope 01 · rule 01 · model 02 · 2026-11-27T12:15:30+09:00 · 상태 DRAFT_NOT_READY (공종 승인 전)
+scope 01 · rule 01 · model 03 · 2026-11-30T00:13:42+09:00 · 상태 DRAFT_NOT_READY (공종 승인 전)
 
 Base = 산출근거(pid_io 계산: 체크리스트 + STEP 6~9 설정 + 사람 결정) + PLOT 마크업(`PLOT_MARKUP.png`). 원본 큰 파일은 제출하지 않고 아래 '원본 목록'으로 참조합니다.
 
 ## 1. 물량 요약 (01_scope.csv와 같음)
-| scope_id | 항목 | 규격 | 단위 | 물량 | 여유(margin) | Rule |
-|---|---|---|---|---|---|---|
-| CI-INST | 계기 | Tag (P&ID + Typical 파생 + 트레인·대수 복제) | EA | 1252 |  | R-INST |
-| CI-IO-AI | I/O AI | AI (스페어 포함) | PT | 152 |  | R-IO |
-| CI-IO-AO | I/O AO | AO (스페어 포함) | PT | 26 |  | R-IO |
-| CI-IO-DI | I/O DI | DI (스페어 포함) | PT | 484 |  | R-IO |
-| CI-IO-DO | I/O DO | DO (스페어 포함) | PT | 300 |  | R-IO |
-| CI-IO-COMM | 통신 포트 | Serial / Comm (패키지 · MCC) | EA | 12 |  | R-IO |
-| CI-CB-MC-48PX125SQOS | 계장 케이블 (MCC) | 48P x 1.25SQ OS | m | 925 |  | R-CB-MCC |
-| CI-CB-MU-40PX125SQISOS | 계장 케이블 (멀티) | 40P x 1.25SQ IS-OS | m | 4590 |  | R-CB-MULTI |
-| CI-CB-MU-40PX125SQOS | 계장 케이블 (멀티) | 40P x 1.25SQ OS | m | 3410 |  | R-CB-MULTI |
-| CI-CB-MU-60PX125SQISOS | 계장 케이블 (멀티) | 60P x 1.25SQ IS-OS | m | 285 |  | R-CB-MULTI |
-| CI-CB-MU-60PX125SQOS | 계장 케이블 (멀티) | 60P x 1.25SQ OS | m | 285 |  | R-CB-MULTI |
-| CI-CB-BR-1PX125SQOS | 계장 케이블 (분기) | 1P x 1.25SQ OS | m | 4035 |  | R-CB-BRANCH |
-| CI-CB-BR-2CX20SQOS | 계장 케이블 (분기) | 2C x 2.0SQ OS | m | 245 |  | R-CB-BRANCH |
-| CI-CB-CM-FO12CSMARMOURED | 계장 케이블 (통신) | FO 12C SM Armoured | m | 3380 |  | R-CB-COMM |
-| CI-CB-PK-6PX125SQOS | 계장 케이블 (패키지) | 6P x 1.25SQ OS | m | 38610 |  | R-CB-PKG |
-| CI-JB-40P | 정션 박스 | 40P | EA | 28 |  | R-JB |
-| CI-JB-60P | 정션 박스 | 60P | EA | 2 |  | R-JB |
-| CI-TR-SIG-300 | 사다리 트레이 | 신호 300×150 | m | 455 | 46 | R-TR |
-| CI-TR-SIG-600 | 사다리 트레이 | 신호 600×150 | m | 74 | 8 | R-TR |
-| CI-TR-SIG-900 | 사다리 트레이 | 신호 900×150 | m | 250 | 25 | R-TR |
-| CI-TR-COM-300 | 사다리 트레이 | 통신 300×150 | m | 311 | 32 | R-TR |
-| CI-UG-W300 | UG 트렌치 | 폭 300 | m | 605 | 31 | R-UG |
-| CI-UG-W450 | UG 트렌치 | 폭 450 | m | 78 | 4 | R-UG |
-| CI-UG-W1200 | UG 트렌치 | 폭 1200 | m | 111 | 6 | R-UG |
-| CI-PT-100 | Perforated 트레이 | 폭 100 | m | 4280 |  | R-PT |
-| CI-SP-RT | 트레이 서포트 | 랙 위 T 서포트 (적층) (TS-04 (일반값)) | EA | 15 |  | R-SP |
-| CI-SP-RF | 트레이 서포트 | 랙 위 피팅 보조 서포트 (TS-07 (일반값)) | EA | 142 |  | R-SP |
-| CI-SP-RC | 트레이 서포트 | 랙 위 클램프 () | EA | 55 |  | R-SP |
-| CI-SP-UB | 트레이 서포트 | 트렌치 브래킷 (TS-05 (일반값)) | EA | 587 |  | R-SP |
-| CI-SP-PB | 트레이 서포트 | Perforated 브래킷 (TS-06 (일반값)) | EA | 2955 |  | R-SP |
-| CI-SP-KG | 서포트 강재 | C100×50×5/7.5 외 (할증 별도) | kg | 10759.2 | 1078.8 | R-SP |
-| CI-SP-EXP | 익스펜션 스플라이스 | 플레이트 세트 | SET | 6 |  | R-SP-EXP |
+| scope_id | 항목 | 규격 | 단위 | 물량 | 여유(margin) | Rule | R0 대비 |
+|---|---|---|---|---|---|---|---|
+| CI-INST | 계기 | Tag (P&ID + Typical 파생 + 트레인·대수 복제) | EA | 1252 |  | R-INST | - |
+| CI-IO-AI | I/O AI | AI (스페어 포함) | PT | 152 |  | R-IO | - |
+| CI-IO-AO | I/O AO | AO (스페어 포함) | PT | 26 |  | R-IO | - |
+| CI-IO-DI | I/O DI | DI (스페어 포함) | PT | 484 |  | R-IO | - |
+| CI-IO-DO | I/O DO | DO (스페어 포함) | PT | 300 |  | R-IO | - |
+| CI-IO-COMM | 통신 포트 | Serial / Comm (패키지 · MCC) | EA | 12 |  | R-IO | - |
+| CI-CB-MC-48PX125SQOS | 계장 케이블 (MCC) | 48P x 1.25SQ OS | m | 925 |  | R-CB-MCC | - |
+| CI-CB-MU-40PX125SQISOS | 계장 케이블 (멀티) | 40P x 1.25SQ IS-OS | m | 4590 |  | R-CB-MULTI | - |
+| CI-CB-MU-40PX125SQOS | 계장 케이블 (멀티) | 40P x 1.25SQ OS | m | 3410 |  | R-CB-MULTI | - |
+| CI-CB-MU-60PX125SQISOS | 계장 케이블 (멀티) | 60P x 1.25SQ IS-OS | m | 285 |  | R-CB-MULTI | - |
+| CI-CB-MU-60PX125SQOS | 계장 케이블 (멀티) | 60P x 1.25SQ OS | m | 285 |  | R-CB-MULTI | - |
+| CI-CB-BR-1PX125SQOS | 계장 케이블 (분기) | 1P x 1.25SQ OS | m | 4035 |  | R-CB-BRANCH | - |
+| CI-CB-BR-2CX20SQOS | 계장 케이블 (분기) | 2C x 2.0SQ OS | m | 245 |  | R-CB-BRANCH | - |
+| CI-CB-CM-FO12CSMARMOURED | 계장 케이블 (통신) | FO 12C SM Armoured | m | 3380 |  | R-CB-COMM | - |
+| CI-CB-PK-6PX125SQOS | 계장 케이블 (패키지) | 6P x 1.25SQ OS | m | 38610 |  | R-CB-PKG | - |
+| CI-JB-40P | 정션 박스 | 40P | EA | 28 |  | R-JB | - |
+| CI-JB-60P | 정션 박스 | 60P | EA | 2 |  | R-JB | - |
+| CI-TR-SIG-300 | 사다리 트레이 | 신호 300×150 | m | 455 | 46 | R-TR | - |
+| CI-TR-SIG-600 | 사다리 트레이 | 신호 600×150 | m | 74 | 8 | R-TR | - |
+| CI-TR-SIG-900 | 사다리 트레이 | 신호 900×150 | m | 250 | 25 | R-TR | - |
+| CI-TR-COM-300 | 사다리 트레이 | 통신 300×150 | m | 311 | 32 | R-TR | - |
+| CI-UG-W300 | UG 트렌치 | 폭 300 | m | 605 | 31 | R-UG | - |
+| CI-UG-W450 | UG 트렌치 | 폭 450 | m | 78 | 4 | R-UG | - |
+| CI-UG-W1200 | UG 트렌치 | 폭 1200 | m | 111 | 6 | R-UG | - |
+| CI-PT-100 | Perforated 트레이 | 폭 100 | m | 4280 |  | R-PT | - |
+| CI-SP-RT | 트레이 서포트 | 랙 위 T 서포트 (적층) (TS-04 (일반값)) | EA | 15 |  | R-SP | - |
+| CI-SP-RF | 트레이 서포트 | 랙 위 피팅 보조 서포트 (TS-07 (일반값)) | EA | 142 |  | R-SP | - |
+| CI-SP-RC | 트레이 서포트 | 랙 위 클램프 () | EA | 55 |  | R-SP | - |
+| CI-SP-UB | 트레이 서포트 | 트렌치 브래킷 (TS-05 (일반값)) | EA | 587 |  | R-SP | - |
+| CI-SP-PB | 트레이 서포트 | Perforated 브래킷 (TS-06 (일반값)) | EA | 2955 |  | R-SP | - |
+| CI-SP-KG | 서포트 강재 | C100×50×5/7.5 외 (할증 별도) | kg | 10759.2 | 1078.8 | R-SP | - |
+| CI-SP-EXP | 익스펜션 스플라이스 | 플레이트 세트 | SET | 6 |  | R-SP-EXP | - |
 
 범위 밖: CI-X-MCCIRP MCC ↔ IRP 배선 = OTHER_PACKAGE (전기실 안 배선 - 전기 공종 범위 (STEP 6 'MCC 신호 출발점 = IRP')); CI-X-VENDOR 벤더 패키지 내부 IO · 배선 = OTHER_PACKAGE (벤더 공급 범위 (체크리스트 A03, 벤더 경계)); CI-X-FG F&G 검지기 (GD / FD) · 알람 = HOLD (P&ID에 없음 - F&G 배치도 필요 (레퍼런스 인덱스에는 있음))
 
@@ -55,8 +55,8 @@ Base = 산출근거(pid_io 계산: 체크리스트 + STEP 6~9 설정 + 사람 �
 - 3D 반영 관문: 4건
 - 합계 (보정 전 → 후): 1건
 
-## 4. 이번 Rev(R0)에 반영한 코멘트
-- 없음 (R0 기준선)
+## 4. 이번 Rev(R1)에 반영한 코멘트
+- 없음
 
 ## 5. 3D와 PLOT이 다른 곳 (프로토콜 P11) — 자세히 evidence/plot_vs_3d.csv
 | 구분 | 항목 | 3D | 물량 영향 | 판정 | 조치 |

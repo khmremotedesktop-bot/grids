@@ -1374,7 +1374,9 @@ def loop_make(name: str, seven_only: bool = False):
     s, res, lay = cable_result(name)
     v = s["values"]
     from .. import orders as OR
-    (pk / LP.PROMPT_NAME).write_text(LP.build_prompt(name, n, v, base, meta_, recs, tf, rules, "model/" + mj.name, OR.load_common(HOME)),
+    draw = LP.draw_data(recs, name, n)                    # v13.10: the picture data (4 layers, representative supports)
+    (pk / LP.DRAW_NAME).write_text(json.dumps(draw, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (pk / LP.PROMPT_NAME).write_text(LP.build_prompt(name, n, v, base, meta_, recs, tf, rules, "model/" + mj.name, OR.load_common(HOME), draw),
                                      encoding="utf-8")
     # base summary: quantities from the T-NORMAL run, margins from 05
     sc = list(_csv.DictReader(open(pk / "01_scope.csv", encoding="utf-8")))
@@ -2435,6 +2437,40 @@ class H(BaseHTTPRequestHandler):
                         data = json.loads(f_.read_text(encoding="utf-8"))
                     out_ = LP.import_answers(pdir(name), data)
                     return self._send(200, {**loop_view(name), "imported": out_})
+                if sub == "view3d":                          # v13.10: open a 3D with the capture / comment button
+                    n = int(q.get("round", ["0"])[0])
+                    rd = next((x for x in LP.rounds(pdir(name)) if x["round"] == n), None)
+                    if not rd:
+                        return self._send(404, {"error": "no round"})
+                    pk = _loop_pkg(name, rd)
+                    f = pk / "model" / rd["ai3d"] if q.get("f", ["ai3d"])[0] == "ai3d" and rd.get("ai3d") else \
+                        next(iter(sorted((pk / "model").glob("*_R*[0-9].html"))), pk / "-")
+                    if not f.exists():
+                        return self._send(404, {"error": "not found"})
+                    from urllib.parse import quote as _q
+                    cfg = {"api": "/api/p/" + _q(name), "round": n, "file": f.name,
+                           "count": sum(1 for c in LP.load_rules(pdir(name))["comments"] if c.get("src") == "capture")}
+                    return self._send(200, LP.with_capture(f.read_text(encoding="utf-8"), cfg), "text/html; charset=utf-8")
+                if sub == "capture" and method == "POST":
+                    import base64
+                    b = self._json()
+                    img = b.get("image") or ""
+                    if not img.startswith("data:image/"):
+                        raise ValueError("캡처 그림이 없습니다")
+                    cd = pdir(name) / "review" / "comments"
+                    cd.mkdir(parents=True, exist_ok=True)
+                    cid = LP.next_comment_id(pdir(name))
+                    (cd / f"{cid}.jpg").write_bytes(base64.b64decode(img.split(",", 1)[1]))
+                    dd_ = LP.comment_update(pdir(name), {"add": {"text": b.get("text", ""), "target": b.get("target", ""), "kind": b.get("kind", "PROMPT"),
+                                                                 "scope": b.get("scope", "프로젝트"), "by": b.get("by", ""), "round": b.get("round"),
+                                                                 "src": "capture", "image": f"review/comments/{cid}.jpg", "file": b.get("file", "")}})
+                    return self._send(200, {"id": dd_["comments"][-1]["id"], "count": sum(1 for c in dd_["comments"] if c.get("src") == "capture")})
+                if sub == "cimg":
+                    c_ = next((x for x in LP.load_rules(pdir(name))["comments"] if x["id"] == q.get("id", [""])[0]), None)
+                    f = pdir(name) / c_["image"] if c_ and c_.get("image") else None
+                    if not f or not f.exists():
+                        return self._send(404, {"error": "not found"})
+                    return self._send(200, f.read_bytes(), "image/jpeg")
                 if sub == "ai3d" and method == "POST":
                     fn = Path(unquote(self.headers.get("X-Filename", "ai3d.html"))).name
                     return self._send(200, loop_attach_ai(name, int(q.get("round", ["0"])[0]), fn, self._body()))

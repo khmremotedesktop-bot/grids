@@ -20,6 +20,57 @@ from pathlib import Path
 from .handoff import JB_TYPICAL, PROFILE, now_iso, sha
 
 PROMPT_NAME = "3D_BUILD_PROMPT.md"
+DRAW_NAME = "3D_DRAW_DATA.json"            # v13.10: what the company AI draws (4 layers only); the full DELTA stays for the 7종
+DRAW_LAYERS = [("inst_tray", "계장 · 트레이 / 트렌치"), ("inst_cable", "계장 · 케이블"), ("inst_jb", "계장 · JB"),
+               ("inst_support", "계장 · 서포트")]
+DRAW_SUP_M = 10.0                          # representative supports: at least this far apart (same type); quantities unchanged
+SUP_SKIP = ("RC", "RF")                    # rack clamps and fitting aux supports are not drawn
+
+
+def thin_points(items: list, getp, gettype, m: float = DRAW_SUP_M, skip=SUP_SKIP) -> list:
+    """representative supports for the picture: drop clamp / aux types, keep one per m metres of the same type."""
+    kept, out = {}, []
+    for x in items:
+        t = gettype(x)
+        if t in skip:
+            continue
+        p = getp(x)
+        if any((p[0] - q[0]) ** 2 + (p[2] - q[2]) ** 2 < m * m and abs(p[1] - q[1]) < 1.0 for q in kept.get(t, [])):
+            continue
+        kept.setdefault(t, []).append(p)
+        out.append(x)
+    return out
+
+
+def _risers(poly: list) -> list:
+    return [[a, b] for a, b in zip(poly, poly[1:])
+            if abs(a[1] - b[1]) > 0.05 and abs(a[0] - b[0]) < 0.05 and abs(a[2] - b[2]) < 0.05]
+
+
+def draw_data(recs: list, project: str, n: int, sup_m: float = DRAW_SUP_M) -> dict:
+    """3D_DRAW_DATA.json: only what the 3D shows (trays / trenches / fittings, trunk cables, JB, representative supports).
+    Instruments, branch cables, perforated trays, rooms and route centre lines are left out on purpose."""
+    out = []
+    sup = [r for r in recs if r["entity_id"] == "E-SUPPORT"]
+    keep_sup = {id(r) for r in thin_points(sup, lambda r: r["geometry"]["point"], lambda r: r["attributes"].get("type"), sup_m)}
+    for r in recs:
+        e = r["entity_id"]
+        if e in ("E-ROUTE_SEGMENT", "E-FITTING", "E-JB", "E-JOINT"):
+            out.append({**r, "layer": "inst_support" if e == "E-JOINT" else "inst_jb" if e == "E-JB" else "inst_tray"})
+        elif e == "E-SUPPORT" and id(r) in keep_sup:
+            out.append({**r, "layer": "inst_support"})
+        elif e == "E-CABLE" and r["attributes"].get("구분") != "분기":
+            rs = _risers(r["geometry"].get("polyline") or [])
+            if rs:
+                out.append({**r, "layer": "inst_cable", "geometry": {"risers": rs, "od_mm": r["geometry"].get("od_mm")}})
+    from collections import Counter
+    return {"format": "pid_io-3d-draw-1", "project": project, "round": n, "made": now_iso(),
+            "layers": [{"id": k, "label": t} for k, t in DRAW_LAYERS],
+            "note": ("그림용 데이터. 이 파일에 있는 것만 그린다. 물량 기준은 01_scope.csv · 05_validation.csv (계기·분기 케이블·Perforated·"
+                     f"룸은 물량에만 있고 그리지 않음). 서포트는 대표만 ({sup_m:g} m 간격, 랙 클램프·피팅 보조 제외)."),
+            "counts": dict(Counter(r["layer"] for r in out)),
+            "support_total": len(sup), "support_drawn": len(keep_sup),
+            "records": out}
 
 
 # ------------------------------------------------------------------ comments → prompt rules
@@ -58,10 +109,14 @@ def comment_update(pdir: Path, b: dict) -> dict:
         if not (a.get("text") or "").strip():
             raise ValueError("코멘트 내용이 비어 있습니다")
         n = 1 + max([int(c["id"][2:]) for c in d["comments"]] or [0])
-        d["comments"].append({"id": f"C-{n:03d}", "at": now_iso(), "round": max(cur, 0), "text": a["text"].strip(),
-                              "target": (a.get("target") or "").strip(), "kind": a.get("kind") or "PROMPT",
-                              "rule_text": (a.get("rule_text") or a["text"]).strip(), "scope": a.get("scope") or "프로젝트",
-                              "status": "OPEN", "rule_id": None, "by": (a.get("by") or "").strip()})
+        c = {"id": f"C-{n:03d}", "at": now_iso(), "round": max(cur, 0) if a.get("round") is None else int(a["round"]), "text": a["text"].strip(),
+             "target": (a.get("target") or "").strip(), "kind": a.get("kind") or "PROMPT",
+             "rule_text": (a.get("rule_text") or a["text"]).strip(), "scope": a.get("scope") or "프로젝트",
+             "status": "OPEN", "rule_id": None, "by": (a.get("by") or "").strip()}
+        for k in ("src", "image", "file"):                       # v13.10 capture comments: picture in review/comments/
+            if a.get(k):
+                c[k] = a[k]
+        d["comments"].append(c)
     else:
         c = next((x for x in d["comments"] if x["id"] == b.get("id")), None)
         if not c:
@@ -95,9 +150,30 @@ def comment_update(pdir: Path, b: dict) -> dict:
     return d
 
 
+def next_comment_id(pdir: Path) -> str:
+    d = load_rules(pdir)
+    return f"C-{1 + max([int(c['id'][2:]) for c in d['comments']] or [0]):03d}"
+
+
+CAPTURE_JS = Path(__file__).resolve().parent / "app" / "static" / "capture3d.js"
+HEAD_PATCH = ("<script>/* pid_io: keep the WebGL picture so the capture button can read it */(()=>{const g=HTMLCanvasElement.prototype.getContext;"
+              "HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t))o=Object.assign({},o||{},{preserveDrawingBuffer:true});"
+              "return g.call(this,t,o);};})();</script>")
+
+
+def with_capture(html: str, cfg: dict) -> str:
+    """the 3D HTML as the app opens it: + the capture / comment button (the file itself is not changed)."""
+    i = html.lower().find("<head>")
+    html = html[:i + 6] + HEAD_PATCH + html[i + 6:] if i >= 0 else HEAD_PATCH + html
+    tail = (f"<script>window.__PIDIO_CAP__={json.dumps(cfg, ensure_ascii=False)};</script>"
+            f"<script>{CAPTURE_JS.read_text(encoding='utf-8')}</script>")
+    j = html.lower().rfind("</body>")
+    return html[:j] + tail + html[j:] if j >= 0 else html + tail
+
+
 # ------------------------------------------------------------------ 3D 구현 프롬프트
 def build_prompt(project: str, n: int, v: dict, base: dict, meta: dict, recs: list, tf: dict, rules: list, model_json: str,
-                 common: dict | None = None) -> str:
+                 common: dict | None = None, draw: dict | None = None) -> str:
     from collections import Counter
     cnt = Counter(r["entity_id"] for r in recs)
     fit = Counter(r["geometry"]["type"] for r in recs if r["entity_id"] == "E-FITTING")
@@ -124,46 +200,53 @@ def build_prompt(project: str, n: int, v: dict, base: dict, meta: dict, recs: li
     a("- Seed 좌표계: X 동쪽, Y 위(EL), Z 남쪽, 단위 m, 원점 = Seed 원점 (Rack A × E-W 랙 교점).")
     a(f"- records의 좌표는 이미 Seed 좌표계입니다 (PLOT 변환 {tf['formula']}, 장비 기준 잔차 중앙값 {tf['median_m']} m · 최대 {tf['max_m']} m - 다시 변환하지 마세요).")
     a("")
-    a("## 2. 그릴 것 (레이어 · 데이터 · 형상)")
-    a(f"레이어 이름(체크박스로 켜고 끄기): `inst_tray`(트레이·트렌치·피팅), `inst_cable`(케이블), `inst_jb`(JB·JB 서포트), `inst_support`(트레이 서포트·조인트). 객체 수 = records 수와 같아야 합니다.")
+    a("## 2. 그릴 것 — 레이어는 딱 4개")
+    a(f"그릴 때는 **`{DRAW_NAME}`만** 읽습니다 (그림용으로 추린 데이터). `{model_json}`(전체 DELTA)은 물량·근거용이라 그리지 않습니다.")
+    a("레이어(체크박스)는 아래 4개만 만듭니다. **다른 레이어(계기, 추정 위치 계기, CCR/IRP 위치, 케이블 중심선 등)는 만들지 마세요.**")
     a("")
-    a(f"### 2-1. 사다리 트레이 (E-ROUTE_SEGMENT, kind = ladder_on_rack / ladder_on_supports) — {sum(1 for r in recs if r['entity_id'] == 'E-ROUTE_SEGMENT' and r['attributes'].get('kind') != 'ug_trench')}개")
-    a(f"- geometry: a→b = 1단 바닥 중심선, width_m = 폭, height_m = 레일 높이({g('tray_height')} mm), tiers = 단 수, tier_pitch_m = 단 간격({g('sp_tier_gap')} mm).")
-    a("- 형상: 양쪽 C형 레일(웨브 4 mm × 레일 높이, 위·아래 플랜지 30 mm, 안쪽으로) + 러그(가로대) 300 mm 간격(폭 × 20 × 40 mm). 단이 여럿이면 tier_pitch_m씩 위로 같은 형상.")
-    a("- 색: 랙 위 하늘색, AG 서포트 위 파랑, 금속 질감. 통신 트레이(구분 '통신')는 같은 형상, 속성에 표시.")
+    a("| 레이어 id | 체크박스 이름 | 들어가는 것 |")
+    a("|---|---|---|")
+    a("| `inst_tray` | 계장 · 트레이 / 트렌치 | 사다리 트레이, UG 트렌치, 꺾임 피팅 |")
+    a("| `inst_cable` | 계장 · 케이블 | 트레이 안 간선 케이블(cable_section), JB↔트레이 수직 라이저 |")
+    a("| `inst_jb` | 계장 · JB | JB 상자 + JB 스탠드/브래킷 |")
+    a("| `inst_support` | 계장 · 서포트 | 대표 서포트, 익스펜션 조인트 |")
+    a("")
+    a("records마다 `layer` 칸이 있으니 그대로 그 레이어에 넣습니다. 객체 수 = 그 레이어 records 수.")
+    a("**개념설계 그림입니다. 실물 치수보다 '멀리서도 잘 보이는 것'이 우선입니다.** 얇은 부재(수 mm)는 화면에서 사라지니 아래 최소 두께를 지키세요.")
+    a("")
+    a(f"### 2-1. 사다리 트레이 (E-ROUTE_SEGMENT, kind = ladder_on_rack / ladder_on_supports) — {sum(1 for r in recs if r['entity_id'] == 'E-ROUTE_SEGMENT' and r['attributes'].get('kind') != 'ug_trench')}개 · **반드시 보여야 함**")
+    a(f"- geometry: a→b = 1단 바닥 중심선, width_m = 폭, height_m = 옆벽 높이({g('tray_height')} mm), tiers = 단 수, tier_pitch_m = 단 간격({g('sp_tier_gap')} mm).")
+    a("- 형상 (단순하게): 단마다 **바닥판**(폭 width_m × 두께 30 mm) + **양쪽 옆벽**(두께 50 mm × 높이 height_m). 불투명 단색 박스 3개면 됩니다. 가로대(러그)·C형 레일 디테일은 그리지 않습니다.")
+    a("- 색: 랙 위 하늘색(#38bdf8), AG 서포트 위 파랑(#3b82f6). 케이블(보라)과 확실히 구분되게. 단이 여럿이면 tier_pitch_m씩 위로 같은 형상.")
+    a("- 확인: 전체 화면(카메라를 멀리)에서 트레이 줄이 보여야 합니다. 케이블만 떠 있고 트레이가 안 보이면 실패입니다.")
     a("")
     a(f"### 2-2. UG 트렌치 (kind = ug_trench) — {sum(1 for r in recs if r['attributes'].get('kind') == 'ug_trench')}개")
-    a("- a→b = 트렌치 바닥 중심선(EL 음수), width_m = 안쪽 폭. 형상: 콘크리트 U형(바닥 100 mm, 벽 두께 100 mm, 벽은 지면 EL 0까지) + 반투명 덮개(두께 50 mm, 지면). tiers > 1이면 단마다 브래킷 선반.")
+    a("- a→b = 트렌치 바닥 중심선(EL 음수), width_m = 안쪽 폭. 형상: 콘크리트 U형(바닥 100 mm, 벽 두께 100 mm, 벽은 지면 EL 0까지, 회색) + 반투명 덮개(두께 50 mm, 지면). 단 선반은 그리지 않아도 됩니다.")
     a("")
     a(f"### 2-3. 트레이 꺾임 피팅 (E-FITTING) — {cnt.get('E-FITTING', 0)}개: " + ", ".join(f"{k} {v_}" for k, v_ in fit.items()))
-    a(f"- geometry.type: ELBOW_90_H(수평 90° 엘보), TEE_H(수평 티), CROSS_H(수평 크로스), REDUCER(폭 변경). point = 교점, dirs = 이어지는 방향들(XZ 단위벡터), width_m = 가장 넓은 폭, radius_m = 엘보 안쪽 반경({g('sp_fit_r')} mm), tiers = 단 수.")
-    a("- 형상: 트레이와 같은 레일·러그를 곡선으로 (엘보는 반경 radius_m의 1/4 원호, 티·크로스는 곡선 모서리). 피팅 구간만큼 직선 트레이를 겹치지 말고 끝에서 이어지게.")
-    a("- **extend**: 랙마다 차선(lane)과 케이블 단 EL이 달라 트레이 끝이 피팅까지 닿지 않는 곳입니다. 각 항목의 tray를 from → to까지 같은 형상으로 연장해서 피팅에 붙이세요 (빈틈 금지).")
-    a("- **drop_m** ≠ 0: 두 랙의 케이블 단 높이 차. 피팅 위치에서 수직 오프셋(수직 엘보 2개, 반경 radius_m)으로 높이를 맞춥니다. 케이블도 따라 내려갑니다.")
+    a(f"- geometry.type: ELBOW_90_H(수평 90° 엘보), TEE_H(티), CROSS_H(크로스), REDUCER(폭 변경). point = 교점, dirs = 이어지는 방향(XZ), width_m = 가장 넓은 폭, radius_m = 엘보 반경({g('sp_fit_r')} mm).")
+    a("- 형상: 트레이와 같은 바닥판 + 옆벽. 엘보는 1/4 원호를 짧은 직선 4~6조각으로 이어도 됩니다. 트레이 끝과 빈틈 없이 붙게.")
+    a("- **extend**: 트레이 끝이 피팅까지 닿지 않는 곳 → 그 tray를 from → to까지 연장. **drop_m** ≠ 0: 두 랙의 케이블 단 높이 차 → 피팅 위치에서 수직으로 내려가는 짧은 트레이로 높이를 맞춤.")
     a("- 데이터에 없는 꺾임을 새로 만들지 마세요.")
     a("")
-    a(f"### 2-4. 간선 케이블 (E-CABLE 중 kind ≠ 분기, 그리고 트레이의 geometry.cable_section)")
-    a("- 트레이·트렌치 안 케이블은 **cable_section 배열대로** 원통으로 그립니다: [cable, tier, x_m(왼쪽 벽에서), y_m(단 바닥에서), od_mm] → 트레이 길이 방향 원통, 지름 = od_mm.")
-    a("  '왼쪽 벽' = a→b 방향을 볼 때 왼쪽. 단 n의 바닥 = 1단 바닥 + (n−1) × tier_pitch_m. 사다리는 러그 윗면(+22 mm)에 얹힘.")
-    a("- 색: 멀티·패키지·MCC 보라, 통신(광) 분홍. 단면에서 꽉 찬 원으로 보이게 양면 재질.")
-    a("- 트레이 밖 구간(JB → 랙 오르내림 라이저)은 E-CABLE의 polyline 중 **수직 마디만** 그립니다.")
-    a("- **수직 단면 보기(Section view)** 기능: X/Z 위치 슬라이더 + '트레이 클릭 → 그 트레이 직각 단면'(카메라를 트레이 축 정면으로, 잘린 면에 케이블 원 캡). 기존 Seed의 Y 단면과 함께 동작. 잘린 쪽 객체는 클릭 안 되게.")
+    a("### 2-4. 케이블 (inst_cable)")
+    a("- 트레이·트렌치 안: 트레이 records의 **cable_section 배열대로** 원통: [cable, tier, x_m(a→b를 볼 때 왼쪽 벽에서), y_m(단 바닥에서), od_mm]. 사다리는 바닥판 윗면(+30 mm)에 얹힘. 지름 = od_mm (실제 크기 그대로).")
+    a("- 트레이 밖: E-CABLE records의 `risers`(수직 마디)만 원통으로. 수평 경로는 트레이 안에 이미 있으니 다시 그리지 않습니다.")
+    a("- 색: 멀티·패키지 보라(#c084fc), 통신(광) 분홍(#f472b6). 많은 원통은 InstancedMesh로.")
+    a("- 수직 단면 보기(Section view): X/Z 위치 슬라이더 + '트레이 클릭 → 그 트레이 직각 단면'. 기존 Seed의 Y 단면과 같이 동작.")
     a("")
-    a(f"### 2-5. JB와 JB 타피컬 서포트 (E-JB) — {cnt.get('E-JB', 0)}개 (" + ", ".join(f"{k} {v_}" for k, v_ in mount.items()) + ")")
-    a(f"- 외형: geometry.box_mm = 폭 × 높이 × 깊이 (일반값 타피컬: {jbt} mm, SUS 회색 금속, 앞면 문 테두리, 아래면 케이블 글랜드 표시 원).")
-    a("- 위치: point = JB **하단 중앙**, bottom_el_m = 하단 EL. JB 앞면은 가장 가까운 트레이/랙 반대쪽(통로 쪽)을 향함.")
-    a("- geometry.mount = RACK_COLUMN_BRACKET: 가장 가까운 랙 기둥(Seed 랙 기둥) 옆면에 C75×40 채널 2개를 수평으로(JB 상·하단 높이) 클램프로 붙이고 JB를 채널에 볼트 고정. 기둥과 JB 사이 100 mm.")
-    a("- geometry.mount = PIPE_STAND: 2\" 파이프 스탠드(Ø60.3 mm, 높이 = 하단 EL + JB 높이 + 100 mm), 베이스 플레이트 250×250×12 mm, 콘크리트 패드 400×400×150 mm(지면). JB는 스탠드 앞면에 U볼트 브래킷 2개로.")
-    a("- JB 아래 → 트레이까지 멀티 케이블 라이저(수직)를 2-4 규칙으로.")
+    a(f"### 2-5. JB (E-JB) — {cnt.get('E-JB', 0)}개 (" + ", ".join(f"{k} {v_}" for k, v_ in mount.items()) + ")")
+    a(f"- 상자: geometry.box_mm = 폭 × 높이 × 깊이 (일반값: {jbt} mm), 주황(#f59e0b) 또는 SUS 회색. point = JB **하단 중앙**, bottom_el_m = 하단 EL. 앞면은 통로 쪽.")
+    a("- mount = RACK_COLUMN_BRACKET: 가장 가까운 Seed 랙 기둥 옆에 수평 채널 2개 + JB. mount = PIPE_STAND: 바닥에서 JB 위까지 파이프(지름 60 mm 이상으로 보이게) + 바닥 패드. 디테일(볼트·글랜드)은 생략.")
     a("")
-    a(f"### 2-6. 트레이 서포트 (E-SUPPORT) — " + ", ".join(f"{k} {v_}" for k, v_ in sp.items()) + f", 익스펜션 조인트(E-JOINT) {cnt.get('E-JOINT', 0)}")
-    a(f"- 주 부재 {g('sp_member')} (포스트·팔·빔). point = 트레이 받침 높이의 서포트 중심.")
-    a("- RT 랙 위 T: 랙 빔 위 포스트 + 단마다 양팔(팔 길이 = 트레이 폭 합 + " + str(g('sp_arm_add')) + " mm). RF 랙 위 보조: 랙 빔 사이 짧은 보조 빔(피팅 끝 600 mm 안). RC 클램프: 레일을 랙 빔에 누르는 홀드다운 클램프(작은 금속 블록 2개).")
-    a("- L형: 바닥 포스트 + 한쪽 팔(캔틸레버). T형: 포스트 + 양팔. 문형(H): 포스트 2 + 단마다 빔. 바닥에 베이스 플레이트.")
-    a("- UB 트렌치 브래킷: 트렌치 벽에 단마다 채널 브래킷. 조인트: 익스펜션 스플라이스 플레이트(레일 양쪽 덧판, 빨간 표시).")
+    sp_d = Counter(r["attributes"].get("type") for r in (draw or {}).get("records", []) if r["entity_id"] == "E-SUPPORT")
+    a(f"### 2-6. 서포트 (inst_support) — 대표만 그림: " + (", ".join(f"{k} {v_}" for k, v_ in sp_d.items()) if draw else "") +
+      (f" (전체 {draw['support_total']}개 중 {draw['support_drawn']}개, {DRAW_SUP_M:g} m 간격)" if draw else "") + f", 익스펜션 조인트 {cnt.get('E-JOINT', 0)}")
+    a("- 물량은 전체 개수 그대로입니다 (01·05). 그림은 위치만 알 수 있게 단순 박스·막대(최소 100 mm 굵기)로.")
+    a("- RT 랙 위 T: 랙 빔 위 포스트 + 양팔. L/T/문형(H): 바닥 포스트 + 팔(빔). UB 트렌치 브래킷: 트렌치 벽의 짧은 가로 막대. 조인트: 트레이 위 빨간 작은 상자.")
     a("")
-    a("## 3. 그리지 않을 것 (데이터에는 있음, 물량은 7종에 그대로)")
-    a("- 계기(E-INSTRUMENT)와 계기 스탠드, 분기 케이블(E-CABLE kind = 분기), Perforated 트레이(E-PERFORATED). 계기 위치 다수가 '추정'이라 배치하지 않음 (사용자 결정 2026-11-27).")
+    a("## 3. 그리지 않을 것")
+    a(f"- `{DRAW_NAME}`에 없는 것은 전부: 계기·계기 스탠드, 분기 케이블, Perforated 트레이, CCR/IRP(룸) 위치, 케이블 경로 중심선, 랙 클램프·피팅 보조 서포트. (물량은 7종에 그대로)")
     a("- 데이터에 없는 객체 (임의의 트레이·케이블·장비).")
     a("")
     a("## 4. 공간 설계 기준 (설계 가이드 = 현재 체크리스트·설정 값)")
@@ -188,7 +271,9 @@ def build_prompt(project: str, n: int, v: dict, base: dict, meta: dict, recs: li
     a("")
     a("## 5. 표현 · 속성")
     a("- 객체 클릭 → 팝업에 records의 attributes 전부 + object_id + 좌표. 트레이 팝업에는 단면 그림(케이블 번호·외경)과 '이 트레이 단면 보기' 버튼.")
-    a("- 레이어 패널에 '계장 찾기' 입력칸: object_id 또는 태그·JB·트레이·케이블 번호 → 그 객체로 카메라 이동 + 팝업.")
+    a("- 레이어 패널에 '계장 찾기' 입력칸: object_id 또는 JB·트레이·케이블 번호 → 그 객체로 카메라 이동 + 팝업.")
+    a("- 팝업 제목(class `t`)에는 object_id를 그대로 씁니다 (pid_io 캡처·코멘트 기능이 이 글자로 '대상'을 채웁니다).")
+    a("- 렌더러는 `new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })`로 (화면 캡처가 되게).")
     a("- object_id 없는 객체를 만들지 않습니다. 계장 객체의 userData에 object_id·scope_ids·rule_id를 넣습니다.")
     a("")
     a("## 6. 코멘트 반영 규칙 (사람 승인, 이전 Rev에서 누적)")
@@ -219,11 +304,12 @@ def build_prompt(project: str, n: int, v: dict, base: dict, meta: dict, recs: li
                 a(f"- **{r['id']} {r.get('title', '')}**{'' if st == '확정' else ' (번역 확인 전)'}: {tr}")
         a("")
     a("## 7. 끝나면 확인하고 보고")
-    a("1. 레이어별 객체 수 = records 수 (계기·분기·Perforated 제외).")
-    a("2. 트레이 1개를 골라 단면 보기 → cable_section 개수만큼 원이 보이는지.")
-    a("3. JB 30개 모두 mount 형식대로 서포트가 붙었는지, 공중에 뜬 JB 없는지.")
-    a("4. Seed 객체 수·위치가 원본과 같은지 (배관·장비·랙 변경 0).")
-    a("5. 보고: 그리면서 이상했던 곳을 object_id로 (예: 트레이가 장비를 지나감, JB가 기둥에서 멂). 고치지 말고 적기만.")
+    a("1. 레이어 체크박스가 계장 4개(트레이/트렌치 · 케이블 · JB · 서포트)뿐인지.")
+    a("2. 카메라를 멀리 빼서 전체를 볼 때 **트레이 줄이 보이는지** (케이블만 떠 있으면 실패).")
+    a("3. 레이어별 객체 수 = " + DRAW_NAME + "의 counts.")
+    a("4. 트레이 1개를 골라 단면 보기 → cable_section 개수만큼 원이 보이는지.")
+    a("5. Seed 객체 수·위치가 원본과 같은지 (배관·장비·랙 변경 0).")
+    a("6. 보고: 그리면서 이상했던 곳을 object_id로. 고치지 말고 적기만.")
     return "\n".join(L) + "\n"
 
 
