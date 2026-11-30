@@ -1017,10 +1017,18 @@ def plot_read(name: str):
     fh = lambda f: hashlib.sha256(f.read_bytes()).hexdigest()[:16] if f else ""
     key = [files["plot"], fh(pf), files.get("plotref"), fh(rf), "v5"]   # v5: eq_shapes
     cj = d / "cache" / "plot.json"
-    if cj.exists():
-        old = json.loads(cj.read_text(encoding="utf-8"))
-        if old.get("_key") == key:
+    old = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else None
+    if old and old.get("_key") == key:
+        return old
+    # v13.19: the company label re-wraps the PDF on disk (cover page + encrypted body) - the bytes change, the drawing does not.
+    # Keep what was read while it was readable (same file names); never re-read a cover page as the plot.
+    locked = protect.pdf_locked(pf) or (rf is not None and protect.pdf_locked(rf))
+    if locked:
+        k0 = (old or {}).get("_key") or []
+        if old and k0[:1] == key[:1] and k0[2:3] == key[2:3]:
             return old
+        raise protect.Protected(pf, "PLOT PLAN PDF에 보안이 걸려 있어 프로그램이 도면을 읽을 수 없는데",
+                                "STEP 2에서 내 권한으로 보안해제한 PLOT을 한 번 다시 올려 주세요. 올리는 즉시 읽어서 저장해 두므로 그 뒤로는 보안이 다시 걸려도 계속 씁니다")
     pl = plotmod.read_plot(pf, rf)
     pl["_key"] = key
     (d / "cache").mkdir(exist_ok=True)
@@ -1122,6 +1130,8 @@ def plot_png(name: str) -> Path:
     f = d / "cache" / "plot_50.png"
     if not f.exists():
         plot_read(name)
+        protect.require_pdf(d / "input" / meta(name)["files"]["plot"], "PLOT PLAN PDF에 보안이 걸려 있어 그림을 만들 수 없는데",
+                            "STEP 2에서 내 권한으로 보안해제한 PLOT을 한 번 다시 올려 주세요 (올리는 즉시 그림까지 저장합니다)")
         doc = fitz.open(d / "input" / meta(name)["files"]["plot"])
         doc[0].get_pixmap(dpi=50).save(f)
     return f
@@ -2643,6 +2653,16 @@ class H(BaseHTTPRequestHandler):
                     CACHE.get(name, {}).pop("concept", None)
                     Concept(d / "concept.xlsx")        # validate
                 else:
+                    if kind in ("plot", "plotref"):       # v13.19: a labelled PLOT is refused before it replaces anything
+                        (d / "cache").mkdir(exist_ok=True)
+                        tmp = d / "cache" / "_upload_check.pdf"
+                        tmp.write_bytes(data)
+                        try:
+                            if protect.pdf_locked(tmp):
+                                raise protect.Protected(fn, "올린 PLOT도 보안 표지만 있는 PDF라 도면을 읽을 수 없는데",
+                                                        "내 권한으로 보안해제한 PLOT을 올려 주세요. 올린 뒤 다시 보안이 걸리는 것은 괜찮습니다 (지금 쓰던 PLOT은 그대로 둡니다)")
+                        finally:
+                            tmp.unlink(missing_ok=True)
                     (d / "input" / fn).write_bytes(data)
                 m = meta(name)
                 m.setdefault("files", {})[kind] = fn if kind != "concept" else "concept.xlsx"
@@ -2664,6 +2684,14 @@ class H(BaseHTTPRequestHandler):
                 save_meta(name, m)
                 if kind == "plot":                       # positions picked on an older plot do not carry over
                     (d / "plot_decisions.json").unlink(missing_ok=True)
+                if kind in ("plot", "plotref"):           # v13.19: read now, while readable (the label may re-wrap it later)
+                    if m["files"].get("plot"):
+                        (d / "cache" / "plot_50.png").unlink(missing_ok=True)
+                        try:
+                            plot_read(name)
+                            plot_png(name)
+                        except protect.Protected:
+                            pass                         # the other plot file is the locked one: its own message comes on the screen
                 if kind == "pdf":
                     shutil.rmtree(d / "cache" / "raster", ignore_errors=True)
                     (d / "cache" / "page_texts.json").unlink(missing_ok=True)
