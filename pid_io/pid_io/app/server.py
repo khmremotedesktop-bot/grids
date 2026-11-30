@@ -1561,7 +1561,9 @@ def loop_view(name: str):
     from .. import loop3d as LP
     d = pdir(name)
     rs = LP.rounds(d)
-    out = {"rounds": rs, "comments": LP.load_rules(d)["comments"], "next": len(rs), "prompt": None}
+    lay = _layer_state(name)
+    out = {"rounds": rs, "comments": LP.load_rules(d)["comments"], "next": len(rs), "prompt": None,
+           "layer": {"round": lay.get("round"), "at": lay.get("at"), "reset": bool(lay.get("reset")), "has": bool(lay.get("code"))}}
     if rs:
         try:
             pk = _loop_pkg(name, rs[-1])
@@ -1628,8 +1630,10 @@ def loop_make(name: str, seven_only: bool = False):
     z = LP.make_zip(pk, n, seven_only)
     # v13.14 코파일럿 작업 키트: 작업본.html (Seed + 연결) + inst_layer.js (우리 그리기 코드) + inst_data.js + 시작하세요.md
     inst_full = json.loads((od / "STRUCTURED_MODEL_DATA_FULL.json").read_text(encoding="utf-8"))
-    cz = LP.make_kit(pk, n, d / "input" / files["model3d"], inst_full, rules, name)
-    rd = {"round": n, "czip": cz.name, "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
+    lay_ = _layer_state(name)                             # v13.19: 지난 답안 (the last accepted inst_layer.js) unless reset
+    cz = LP.make_kit(pk, n, d / "input" / files["model3d"], inst_full, rules, name,
+                     lay_.get("code") if not lay_.get("reset") else None, lay_.get("round"))
+    rd = {"round": n, "czip": cz.name, "layer_from": None if lay_.get("reset") or not lay_.get("code") else lay_.get("round"), "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
           "prompt_sha": hashlib.sha256((pk / LP.PROMPT_NAME).read_bytes()).hexdigest()[:16],
           "rules": [c["rule_id"] for c in rules if c["status"] == "APPLIED" and c.get("rule_id")],
           "applied_comments": [c["id"] for c in rules if c.get("round_applied") == n],
@@ -1643,6 +1647,19 @@ def loop_make(name: str, seven_only: bool = False):
         shutil.rmtree(lt, ignore_errors=True)
         shutil.copytree(pk, lt)
     return {**rd, "files": [od.name]}
+
+
+def _layer_state(name: str) -> dict:
+    """v13.19 loop_layer.json: {round, code, at, reset} - the inst_layer.js the next 판 starts from."""
+    f = pdir(name) / "loop_layer.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:                                      # noqa: BLE001
+        return {}
+
+
+def _layer_save(name: str, st: dict):
+    (pdir(name) / "loop_layer.json").write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
 
 
 def loop_finalize(name: str, n: int):
@@ -1681,6 +1698,22 @@ def loop_finalize(name: str, n: int):
         if (pk / f).exists():
             shutil.copy2(pk / f, ev / f)
     (ev / "3D_검토기록.html").write_text(LP.review_log_html(name, rs, LP.load_rules(d)["comments"], d, n), encoding="utf-8")
+    # v13.19 프로토콜 세트 = 완성하는 순간 기준: 항상(COMMON_PROTOCOL 최신) + 이번만(PROJECT_RULES) + 최종 그리기 코드(답안)
+    try:
+        from .. import orders as OR
+        OR.load_common(HOME)
+        for fn_, to_ in (("common_protocol.json", "COMMON_PROTOCOL.json"), ("공통프로토콜.md", "COMMON_PROTOCOL.md")):
+            shutil.copy2(OR.proto_dir(HOME) / fn_, ev / to_)
+    except Exception:                                      # noqa: BLE001 - the 판 copy stays
+        pass
+    pr_md, pr_js = LP.project_rules(LP.load_rules(d)["comments"], name)
+    (ev / "PROJECT_RULES.md").write_text(pr_md, encoding="utf-8")
+    (ev / "PROJECT_RULES.json").write_text(json.dumps(pr_js, ensure_ascii=False, indent=1), encoding="utf-8")
+    kd_ = pk / LP.KIT_DIR
+    if (kd_ / LP.ACCEPTED_LAYER).exists():
+        shutil.copy2(kd_ / LP.ACCEPTED_LAYER, ev / f"{LP.LAYER_NAME}")          # 최종 3D를 그린 코드 (답안)
+    if (kd_ / LP.START_NAME).exists():
+        shutil.copy2(kd_ / LP.START_NAME, ev / f"코파일럿_{LP.START_NAME}")     # 그 판에 준 숙제 (규칙 목록)
     h6 = json.loads((pk / "06_model_handoff.json").read_text(encoding="utf-8"))
     m0 = json.loads((pk / "00_manifest.json").read_text(encoding="utf-8"))
     final = pk / "model" / rd["ai3d"]
@@ -2784,6 +2817,11 @@ class H(BaseHTTPRequestHandler):
                 if sub == "make" and method == "POST":
                     b = self._json()
                     return self._send(200, loop_make(name, bool(b.get("seven_only"))))
+                if sub == "layer" and method == "POST":    # v13.19: 다음 판은 원래 그리기 코드로 처음부터 / 지난 답안으로 되돌리기
+                    st = _layer_state(name)
+                    st["reset"] = bool(self._json().get("reset"))
+                    _layer_save(name, st)
+                    return self._send(200, loop_view(name))
                 if sub == "seven" and method == "POST":    # v13.19: 7종만 지금 버전 · 설정으로 다시 (판 번호 그대로)
                     with CALC:
                         export_twin(name)
@@ -2925,8 +2963,13 @@ class H(BaseHTTPRequestHandler):
                     rd = next((x for x in LP.rounds(pdir(name)) if x["round"] == n), None)
                     if not rd:
                         raise ValueError("판이 없습니다")
-                    html, checks = LP.assemble_upload({f["name"]: f["text"] for f in b.get("files") or []}, _loop_pkg(name, rd) / LP.KIT_DIR)
+                    fl_ = {f["name"]: f["text"] for f in b.get("files") or []}
+                    html, checks = LP.assemble_upload(fl_, _loop_pkg(name, rd) / LP.KIT_DIR)
                     loop_attach_ai(name, n, "copilot_3d.html", html.encode("utf-8"))
+                    lay_txt = next((v for k, v in fl_.items() if k.lower().endswith(".js") and "PIDIO_LAYER" in v), None)
+                    if lay_txt:                            # v13.19: 이 판의 답안 -> 다음 판은 여기서 시작
+                        (_loop_pkg(name, rd) / LP.KIT_DIR / LP.ACCEPTED_LAYER).write_text(lay_txt, encoding="utf-8")
+                        _layer_save(name, {"round": n, "code": lay_txt, "at": time.strftime("%Y-%m-%d %H:%M"), "reset": False})
                     rs_ = LP.rounds(pdir(name))
                     rd = next(x for x in rs_ if x["round"] == n)
                     rd["check"] = checks
@@ -2949,7 +2992,9 @@ class H(BaseHTTPRequestHandler):
                     from urllib.parse import quote
                     ct = {".zip": "application/zip", ".md": "text/markdown; charset=utf-8", ".png": "image/png",
                           ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8"}.get(f.suffix, "application/octet-stream")
-                    hd = {} if f.suffix in (".png", ".html") else {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f.name)}"}
+                    dl = q.get("dl", [""])[0] == "1"
+                    fn_ = f"{name}_{n}판_코파일럿3D.html" if (dl and f.suffix == ".html") else f.name
+                    hd = {} if (f.suffix in (".png", ".html") and not dl) else {"Content-Disposition": f"attachment; filename=\"R{n}_{f.suffix.lstrip('.')}{f.suffix}\"; filename*=UTF-8''{quote(fn_)}"}
                     return self._send(200, f.read_bytes(), ct, hd)
                 return self._send(200, loop_view(name))
             if act == "tidy" and method == "POST":           # v13.16 옛 출력 정리

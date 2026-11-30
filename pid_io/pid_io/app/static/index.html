@@ -468,7 +468,8 @@ async function renderLoop(data) {
   else card = `<p><b>${N}판으로 완성</b>했습니다 (${esc(fin.at)}). 설계실 제출 묶음 = 회사 가이드 Rev.6 구조 그대로:</p>
       <div class="mono" style="font-size:12px;line-height:1.6;background:var(--bg2,#f4f6f8);padding:8px 10px;margin:6px 0">${esc(fin.package||"T1-CI_…")}/<br>
         &nbsp;&nbsp;00~06 (표준 7종)<br>&nbsp;&nbsp;model/ &nbsp;&nbsp;&nbsp;최종 3D (회사 AI ${N}판) + STRUCTURED_MODEL_DATA<br>
-        &nbsp;&nbsp;evidence/ 실행 기록 · 보정 이력 · 점검 · Base 요약 · 3D 검토기록 · 공통 프로토콜 · pid_io 참고 모델<br>&nbsp;&nbsp;checkpoint_T1-CI_….json</div>
+        &nbsp;&nbsp;evidence/ <b>프로토콜: COMMON_PROTOCOL (항상, 완성 시점 최신) · PROJECT_RULES (이번만) · inst_layer.js (최종 3D를 그린 코드)</b><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ 실행 기록 · 보정 이력 · 점검 · Base 요약 · 3D 검토기록 · pid_io 참고 모델<br>&nbsp;&nbsp;checkpoint_T1-CI_….json</div>
       ${fin.check_fail ? (fin.check_fail.length ? `<p style="color:#b45309">형식 검사 FAIL ${fin.check_fail.length}: ${esc(fin.check_fail.slice(0,5).join(" · "))}</p>`
         : `<p style="color:#15803d">✓ 형식 검사 FAIL 0 (7종 · model/ 해시 · 크기 · 참조). 승인 · 독립 검증은 사람 몫이라 DRAFT_NOT_READY로 나갑니다.</p>`) : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/${P("loop/final")}">제출 zip 받기</a><a class="btn line" target="_blank" href="${V3(N,"ai3d")}">최종 3D 보기</a><a class="btn line" target="_blank" href="/api/${P("loop/reviewlog")}">3D 검토 기록 보기</a></div>
@@ -478,10 +479,15 @@ async function renderLoop(data) {
     ${bar}<div style="background:#fff;border:1px solid var(--line-l);border-radius:10px;padding:14px">${card}</div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--sub)">고급 (판 기록 · 코멘트 전체 · 직접 판 만들기 · 프롬프트)</summary>
     <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><label style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> zip 7종만</label><button class="btn sm line" id="lpmk">${d.next}판 바로 만들기</button></div>
-    ${R.length?`<table class="mini"><tr><th>판</th><th>만든 시각</th><th>들어간 규칙</th><th>회사 AI 3D</th><th>파일</th></tr>
+    ${(() => { const L = d.layer || {}; const from = L.has && !L.reset;
+      return `<div style="font-size:12.5px;margin:4px 0 10px;padding:8px 10px;background:var(--bg2,#f4f6f8)">다음 판(${d.next}판) 코파일럿 숙제의 그리기 코드:
+        <b>${from?`${L.round}판 답안에서 시작`:"원래 코드로 처음부터"}</b>${from?` <span class="def">(${esc(L.at||"")}에 받아 들인 inst_layer.js - 이미 고친 건 두고 새 규칙만 고치게 함)</span>`:""}
+        ${L.has?(from?`<button class="btn sm line" id="lplayreset" style="margin-left:6px">처음부터 (원래 코드)</button>`:`<button class="btn sm line" id="lplayback" style="margin-left:6px">${L.round}판 답안에서 시작으로 되돌리기</button>`):""}</div>`; })()}
+    ${R.length?`<table class="mini"><tr><th>판</th><th>만든 시각</th><th>들어간 규칙</th><th>회사 AI 3D</th><th>받기</th><th>파일</th></tr>
       ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b>${r.final?' <span class="chip g">완성</span>':""}</td><td style="font-size:12px">${esc(r.at)}</td>
         <td style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}</td>
         <td style="white-space:nowrap">${r.ai3d?`<a class="btn sm" target="_blank" href="${V3(r.round,"ai3d")}">3D 열기 📷</a> `:""}<label class="btn sm line">${r.ai3d?"바꾸기":"올리기"}<input type="file" accept=".html,.htm" data-lpai="${r.round}" style="display:none"></label></td>
+        <td style="white-space:nowrap;font-size:12px">${r.czip?`<a class="btn sm line" href="${F(r.round,"czip")}" title="그 판에 코파일럿에게 준 숙제 (파일 4개)${r.layer_from!=null?` - ${r.layer_from}판 답안에서 시작`:""}">숙제 zip</a> `:""}${r.ai3d?`<a class="btn sm line" href="${F(r.round,"ai3d")}&dl=1" title="그 판에 받은 코파일럿 3D (HTML)">받은 3D</a>`:""}${!r.czip&&!r.ai3d?"-":""}</td>
         <td style="font-size:12px"><details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">기록 보기</summary>
           <a href="${F(r.round,"zip")}">판 기록 묶음 (참고)</a><br><a href="${F(r.round,"prompt")}">프롬프트</a><br><a href="${F(r.round,"summary")}">요약</a><br><a href="${F(r.round,"guide")}">코파일럿 안내</a><br><a target="_blank" href="${F(r.round,"markup")}">PLOT 마크업</a><br><a target="_blank" href="${V3(r.round,"ref3d")}">우리 미리보기 (확인용)</a><br><span class="mono def">s${r.revs.scope_rev}·r${r.revs.rule_rev}·m${r.revs.model_rev}</span></details></td></tr>`).join("")}</table>`
       :`<div class="empty">아직 없음</div>`}
@@ -516,6 +522,9 @@ async function renderLoop(data) {
   if ($("#wzreopen")) $("#wzreopen").onclick = () => wz("loop/reviewed", {round:N, value:true, unfinal:true});
   const send = async body => { try { renderLoop(await post(P("loop/comment"), body)); } catch(e) { toast(e.message, true); } };
   $("#lpmk").onclick = () => loopMake();
+  const lpLay = reset => async () => { try { renderLoop(await post(P("loop/layer"), {reset})); toast(reset ? "다음 판은 원래 그리기 코드로 처음부터 합니다" : "다음 판은 지난 답안에서 시작합니다"); } catch(e) { toast(e.message, true); } };
+  if ($("#lplayreset")) $("#lplayreset").onclick = lpLay(true);
+  if ($("#lplayback")) $("#lplayback").onclick = lpLay(false);
   const ans = async body => { try { const r = await post(P("loop/answers"), body); const im = r.imported || {};
       toast(`코파일럿 답: 코멘트 ${im.added.length}건 추가` + (im.skipped.length?`, 이미 읽은 ${im.skipped.length}건`:"") +
             (im.hold.length?` · 되돌림 ${im.hold.length}건 (${im.hold.map(x=>x.id+" "+x.why).join("; ")})`:""), im.hold.length>0); renderLoop(r); }
