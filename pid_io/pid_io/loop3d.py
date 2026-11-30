@@ -150,6 +150,88 @@ def comment_update(pdir: Path, b: dict) -> dict:
     return d
 
 
+# ------------------------------------------------------------------ v13.13 반영 여부 확인 · 검토 기록 · 완성
+def to_verify(comments: list, n: int) -> list:
+    """rules the 3D of round n should show: newly applied in n, or not kept last time. Not yet checked for n."""
+    out = []
+    for c in comments:
+        if c.get("status") != "APPLIED" or not c.get("rule_id") or (c.get("round_applied") or 99) > n:
+            continue
+        ck = c.get("checks") or {}
+        if str(n) in ck:
+            continue
+        last = ck[max(ck, key=int)] if ck else None
+        if c.get("round_applied") == n or last is False:
+            out.append(c)
+    return out
+
+
+def set_check(pdir: Path, cid: str, n: int, ok: bool, by: str = "") -> dict:
+    d = load_rules(pdir)
+    c = next((x for x in d["comments"] if x["id"] == cid), None)
+    if not c:
+        raise ValueError("코멘트를 찾지 못했습니다")
+    c.setdefault("checks", {})[str(n)] = bool(ok)
+    c.setdefault("check_log", []).append({"round": n, "ok": bool(ok), "at": now_iso(), "by": by})
+    save_rules(pdir, d)
+    return c
+
+
+def not_kept(c: dict) -> int | None:
+    ck = c.get("checks") or {}
+    if ck and ck[max(ck, key=int)] is False:
+        return int(max(ck, key=int))
+    return None
+
+
+def review_log_html(project: str, rounds: list, comments: list, pdir: Path, final_round: int | None = None) -> str:
+    """3D 검토 기록: rounds, captures (embedded), decisions, rules, kept / not kept. One self-contained HTML."""
+    import base64
+    import html as H
+    e = lambda x: H.escape(str(x if x is not None else ""))
+    def img(c):
+        f = Path(pdir) / c["image"] if c.get("image") else None
+        if f and f.exists():
+            return f'<img src="data:image/jpeg;base64,{base64.b64encode(f.read_bytes()).decode()}">'
+        return ""
+    ST = {"OPEN": "검토 전", "APPLIED": "반영", "HOLD": "나중에", "RETIRED": "버림"}
+    tot = len(comments)
+    applied = [c for c in comments if c.get("status") == "APPLIED"]
+    open_nk = [c for c in applied if not_kept(c) is not None]
+    rows = []
+    for r in rounds:
+        n = r["round"]
+        cs = [c for c in comments if c.get("round") == n]
+        rows.append(f'<h2>{n}판 <small>{e(r.get("at"))} · 들어간 규칙 {len(r.get("rules") or [])}개 · 회사 AI 3D {"있음" if r.get("ai3d") else "없음"}'
+                    f'{" · <b>최종</b>" if final_round == n else ""}</small></h2>')
+        if not cs:
+            rows.append('<p class="mute">코멘트 없음</p>')
+        for c in cs:
+            ck = c.get("checks") or {}
+            chk = " ".join(f'<span class="chip {"g" if v else "r"}">{k}판 {"고쳐짐" if v else "안 고쳐짐"}</span>' for k, v in sorted(ck.items(), key=lambda x: int(x[0])))
+            rows.append(f'<div class="c"><div>{img(c)}</div><div><b>{e(c["id"])}</b> <span class="chip">{ST.get(c.get("status"), "")}</span> '
+                        f'<span class="chip">{"그리는 방법" if c.get("kind") == "PROMPT" else "배치·물량"}</span> <span class="chip">{"항상" if c.get("scope") == "공통" else "이번만"}</span>'
+                        f'<p>"{e(c.get("text"))}"</p>' + (f'<p class="mute">대상 {e(c.get("target"))}</p>' if c.get("target") else "") +
+                        (f'<p>→ <b>규칙 {int(c["rule_id"][3:])}</b> ({c.get("round_applied")}판부터){" · 공통 " + e(c["common_id"]) if c.get("common_id") else ""}: {e(c.get("rule_text"))}</p>' if c.get("rule_id") else "") +
+                        (f'<p>반영 확인: {chk}</p>' if chk else "") + f'<p class="mute">{e(c.get("by"))} {e((c.get("at") or "")[:16].replace("T", " "))}</p></div></div>')
+    css = ("body{font:14px system-ui,'Malgun Gothic',sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#1f2937}h1{margin:0 0 4px}"
+           "h2{border-top:2px solid #e5e7eb;padding-top:14px;margin-top:22px}h2 small{font-size:13px;font-weight:400;color:#6b7280}"
+           ".c{display:flex;gap:14px;border:1px solid #e5e7eb;border-radius:8px;padding:10px;margin:8px 0}.c img{width:320px;border-radius:6px}"
+           ".chip{display:inline-block;border:1px solid #d1d5db;border-radius:10px;padding:0 7px;font-size:12px;margin-right:3px}.g{background:#dcfce7}.r{background:#fee2e2}"
+           ".mute{color:#6b7280;font-size:12.5px}.k{display:flex;gap:12px;margin:12px 0}.k div{border:1px solid #e5e7eb;border-radius:8px;padding:8px 14px}.k b{font-size:20px;display:block}"
+           "@media(max-width:700px){.c{flex-direction:column}.c img{width:100%}}")
+    return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>3D 검토 기록 - {e(project)}</title><style>{css}</style></head><body>'
+            f'<h1>3D 검토 기록</h1><p class="mute">{e(project)} · 만든 시각 {now_iso()[:16].replace("T", " ")} · pid_io</p>'
+            f'<div class="k"><div>검토한 판<b>{len(rounds)}</b></div><div>코멘트<b>{tot}</b></div><div>규칙이 됨<b>{sum(1 for c in applied if c.get("rule_id"))}</b></div>'
+            f'<div>안 고쳐진 채 남음<b>{len(open_nk)}</b></div><div>검토 전<b>{sum(1 for c in comments if c.get("status") == "OPEN")}</b></div></div>'
+            + "".join(rows) + "</body></html>")
+
+
+FINAL_FILES = ("00_manifest.json", "01_scope.csv", "02_input_model_contract.json", "03_engineering_rules.json", "04_test_inputs.json",
+               "05_validation.csv", "06_model_handoff.json", "BASE_SUMMARY.md")
+
+
 def next_comment_id(pdir: Path) -> str:
     d = load_rules(pdir)
     return f"C-{1 + max([int(c['id'][2:]) for c in d['comments']] or [0]):03d}"
@@ -279,8 +361,10 @@ def build_prompt(project: str, n: int, v: dict, base: dict, meta: dict, recs: li
     a("## 6. 코멘트 반영 규칙 (사람 승인, 이전 Rev에서 누적)")
     if active:
         for r in active:
+            nk = not_kept(r)
             a(f"- **{r['rule_id']}** (R{r.get('round_applied', '?')}, {r.get('scope', '프로젝트')}){' 대상 ' + r['target'] if r.get('target') else ''}: "
               f"{r.get('computer_text') or r['rule_text']}"
+              + (f" — ⚠ **R{nk} 3D에서 지켜지지 않았습니다. 반드시 지키세요.**" if nk is not None else "")
               + (f" — (번역 확인 전, 기준인 엔지니어 원문: {r['rule_text']})" if r.get("needs_review") and r.get("computer_text") != r["rule_text"] else ""))
     else:
         a("- (아직 없음 - R0)")

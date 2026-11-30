@@ -373,7 +373,7 @@ async function loopMake(m) {
 }
 async function renderLoop(data) {
   const box = $("#lpbox"); if (!box) return;
-  let d = data; if (!d) { try { d = await api(P("loop")); } catch(e) { box.innerHTML = `<h2>3D 구현 루프</h2><p style="color:var(--red)">${esc(e.message)}</p>`; return; } }
+  let d = data; if (!d) { try { d = await api(P("loop")); } catch(e) { box.innerHTML = `<h2>3D 만들기</h2><p style="color:var(--red)">${esc(e.message)}</p>`; return; } }
   if (!$("#lpbox")) return;
   const R = d.rounds.slice().reverse(), last = d.rounds[d.rounds.length-1], F = (n, f) => `/api/${P("loop/file")}?round=${n}&f=${f}`;
   const ST = {OPEN:["y","검토 전"], APPLIED:["g","반영"], HOLD:["","나중에"], RETIRED:["","버림"]};
@@ -392,21 +392,45 @@ async function renderLoop(data) {
            <select data-lpscope="${esc(c.id)}"><option value="프로젝트" ${c.scope==="프로젝트"?"selected":""}>이번만 (이 프로젝트)</option><option value="공통" ${c.scope==="공통"?"selected":""}>항상 (공통 규칙)</option></select></details>`
         : `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><span class="def">STEP 6~9에서 고친 뒤</span><button class="btn sm" data-lpdone="${esc(c.id)}">고쳤음</button><button class="btn sm line" data-lphold="${esc(c.id)}">나중에</button><button class="btn sm line" data-lpdel="${esc(c.id)}">지우기</button></div>`)
         : (c.status==="APPLIED"&&c.rule_id?`<div style="margin-top:4px;font-size:12px"><b>규칙</b> ${esc(c.rule_text)}${c.common_id?` <span class="chip b">공통 ${esc(c.common_id)}</span>`:""} <a data-lpret="${esc(c.id)}" style="cursor:pointer;color:var(--sub)">· 이 규칙 버리기</a></div>`:"")}</div>`;
-  // v13.12 '지금 할 일' - one line, from the state
-  const nOpen = open.length, nPend = d.comments.filter(c => c.status === "APPLIED" && c.round_applied === d.next).length;
-  const todo = !last ? `<b>0판 만들기</b>를 누르세요.`
-    : nOpen ? `검토 전 코멘트 <b>${nOpen}개</b> → 아래에서 <b>다음 판에 반영</b> 또는 <b>나중에</b>를 누르세요.`
-    : nPend ? `반영할 코멘트 <b>${nPend}개</b> → <b>${d.next}판 만들기</b>를 누르세요. 그 다음 ${d.next}판 제출 zip을 코파일럿에 넣어 다시 그리게 합니다.`
-    : !last.ai3d ? `<b>${last.round}판 제출 zip</b>을 코파일럿에 넣어 3D를 그리게 하고, 그려 온 HTML을 아래 점선 상자에 <b>끌어다 놓으세요</b>.`
-    : `<b>${last.round}판 3D 열기 📷</b>로 보고 이상한 곳을 캡처 코멘트 하세요.`;
-  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 구현 루프 ${last?`<span class="chip b">지금 ${last.round}판</span>`:""}</h2>
-      <span style="display:flex;gap:8px;align-items:center"><label style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> zip 7종만</label><button class="btn" id="lpmk">${d.next}판 만들기</button></span></div>
-    <div style="background:#fff8e1;border-left:4px solid var(--yellow);padding:8px 10px;margin:8px 0;font-size:13.5px">👉 <b>지금 할 일</b>: ${todo}</div>
-    <div class="def" style="font-size:12px">판 만들기 → 코파일럿이 그림 → 올리기 · 📷 코멘트 → 다음 판에 반영 → 다음 판 &nbsp;|&nbsp; <b>판단</b> = 나 · <b>규칙을 프롬프트에</b> = 앱(자동) · <b>3D 다시 그리기</b> = 코파일럿</div>
-    ${last?`<div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:12px;text-align:center;margin:8px 0;font-size:13px;color:var(--sub)">
-      코파일럿이 그린 <b>3D HTML을 여기로 끌어다 놓기</b> → ${last.round}판에 붙음</div>`:""}
+  // v13.13 3단계 + 완성 (보내기 → 보고 코멘트 → 반영 확인 → … → 완성 · 제출)
+  const fin = last && last.final, curOpen = open;
+  const step = !last ? 1 : fin ? 4 : !last.ai3d ? 1 : !last.reviewed ? 2 : 3;
+  const nCap = last ? d.comments.filter(c => c.round === last.round).length : 0;
+  const STEPS = [["1","보내기"],["2","보고 코멘트"],["3","반영 확인"],["✓","완성 · 제출"]];
+  const bar = `<div style="display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap">${STEPS.map(([k,t],x) => { const on = x+1 === step, dn = x+1 < step;
+      return `<div style="flex:1;min-width:120px;padding:8px 10px;border-radius:8px;border:2px solid ${on?"var(--blue)":dn?"#86efac":"var(--line-l)"};background:${on?"#eff6ff":dn?"#f0fdf4":"#fafafa"};color:${on||dn?"inherit":"#9ca3af"}">
+        <b style="font-size:15px">${dn?"✓":k}</b> ${t}</div>`; }).join("")}</div>`;
+  const N = last ? last.round : 0;
+  let card = "";
+  if (step === 1 && !last) card = `<p>시작하려면 <b>0판</b>을 만드세요. (지금 Base로 프롬프트 + 데이터 묶음)</p><button class="btn" id="wz0">0판 만들기</button>`;
+  else if (step === 1) card = `<p><b>${N}판</b>이 준비됐습니다. ① zip을 받아 코파일럿 작업 폴더에 풀고 ② 프롬프트를 코파일럿 채팅에 붙여 넣어 3D를 그리게 하세요.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="${F(N,"zip")}">① ${N}판 zip 받기</a><button class="btn line" id="wzcopy">② 프롬프트 복사</button></div>
+      <div id="lpdz" style="border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;margin-top:12px;font-size:13.5px;color:var(--sub)">③ 코파일럿이 그린 <b>3D HTML을 여기로 끌어다 놓으면</b> 2단계로 넘어갑니다
+        <label class="btn sm line" style="margin-left:8px">파일 고르기<input type="file" accept=".html,.htm" data-lpai="${N}" style="display:none"></label></div>`;
+  else if (step === 2) card = `<p><b>${N}판 3D</b>를 열어 보고, 이상한 곳은 화면 오른쪽 아래 <b>📷 캡처 · 코멘트</b>로 남기세요.${d.comments.some(c=>c.status==="APPLIED"&&c.rule_id&&c.round_applied===N)?" 왼쪽 아래 <b>지난 판 코멘트</b>는 고쳐졌는지 ✓ / ✗ 눌러 주세요.":""}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" target="_blank" href="${V3(N,"ai3d")}">3D 열기 📷</a>
+        <button class="btn line" id="wzseen">다 봤음 → 3단계</button><span class="def">이번 판 코멘트 ${nCap}개</span></div>
+      <div id="lpdz" style="border:1px dashed var(--line);border-radius:8px;padding:8px;text-align:center;margin-top:10px;font-size:12px;color:var(--sub)">다른 3D로 바꾸려면 여기로 끌어다 놓기</div>`;
+  else if (step === 3) card = curOpen.length
+      ? `<p>코멘트 <b>${curOpen.length}개</b>. 반영할 것은 체크된 그대로 두고, 뺄 것만 체크를 푸세요.</p>
+        ${curOpen.map(c => `<div style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-l);border-radius:8px;padding:8px;margin:6px 0">
+          <input type="checkbox" data-wzt="${esc(c.id)}" ${c.kind==="PROMPT"?"checked":"disabled"} style="margin-top:4px;transform:scale(1.3)">
+          ${IMG(c)}<div style="flex:1"><b class="mono">${esc(c.id)}</b> <span class="def">${c.round}판${c.target?" · "+esc(c.target):""}</span><div>"${esc(c.text)}"</div>
+          ${c.kind==="PROMPT"?`<select data-wzs="${esc(c.id)}" style="margin-top:4px"><option value="프로젝트" ${c.scope!=="공통"?"selected":""}>이번만 (이 프로젝트)</option><option value="공통" ${c.scope==="공통"?"selected":""}>항상 (다른 프로젝트도)</option></select>`
+            :`<div class="def" style="margin-top:4px">배치·물량 코멘트 → STEP 6~9에서 고친 뒤 고급의 '고쳤음'. 여기서는 그대로 둠</div>`}</div></div>`).join("")}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="wzapply">반영하고 ${d.next}판 만들기</button><button class="btn line" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`
+      : `<p>남은 코멘트가 없습니다. 3D가 괜찮으면 <b>완성</b>, 더 볼 게 있으면 2단계로 돌아가세요.</p>
+        <div style="display:flex;gap:8px"><button class="btn" id="wzfin">이대로 완성</button><button class="btn sm line" id="wzback">← 2단계로</button></div>`;
+  else card = `<p><b>${N}판으로 완성</b>했습니다 (${esc(fin.at)}). 제출 묶음 = 최종 3D HTML + 7종 + Base 요약 + 3D 검토 기록 + 공통 프로토콜.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/${P("loop/final")}">제출 zip 받기</a><a class="btn line" target="_blank" href="${V3(N,"ai3d")}">최종 3D 보기</a><a class="btn line" target="_blank" href="/api/${P("loop/reviewlog")}">3D 검토 기록 보기</a></div>
+      <p class="def" style="margin-top:8px">폴더: projects\\${esc(S.project)}\\${esc(fin.dir)} · 더 고치려면 <a id="wzreopen" style="cursor:pointer;color:var(--blue)">완성 풀고 3단계로</a></p>`;
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">3D 만들기 ${last?`<span class="chip b">${N}판</span>`:""}</h2>
+      <a target="_blank" href="/api/${P("loop/reviewlog")}" class="def">3D 검토 기록</a></div>
+    ${bar}<div style="background:#fff;border:1px solid var(--line-l);border-radius:10px;padding:14px">${card}</div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--sub)">고급 (판 기록 · 코멘트 전체 · 직접 판 만들기 · 프롬프트)</summary>
+    <div style="display:flex;gap:8px;align-items:center;margin:8px 0"><label style="font-size:12px"><input type="checkbox" id="lpseven" ${LPS.seven?"checked":""}> zip 7종만</label><button class="btn sm line" id="lpmk">${d.next}판 바로 만들기</button></div>
     ${R.length?`<table class="mini"><tr><th>판</th><th>만든 시각</th><th>들어간 규칙</th><th>회사 AI 3D</th><th>파일</th></tr>
-      ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b></td><td style="font-size:12px">${esc(r.at)}</td>
+      ${R.map(r=>`<tr data-lpdrop="${r.round}"><td><b>${r.round}판</b>${r.final?' <span class="chip g">완성</span>':""}</td><td style="font-size:12px">${esc(r.at)}</td>
         <td style="font-size:12px">${r.rules.length?esc(r.rules.map(RN).join(", ")):"-"}</td>
         <td style="white-space:nowrap">${r.ai3d?`<a class="btn sm" target="_blank" href="${V3(r.round,"ai3d")}">3D 열기 📷</a> `:""}<label class="btn sm line">${r.ai3d?"바꾸기":"올리기"}<input type="file" accept=".html,.htm" data-lpai="${r.round}" style="display:none"></label></td>
         <td style="font-size:12px"><a href="${F(r.round,"zip")}"><b>제출 zip</b></a> <details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:var(--sub)">더보기</summary>
@@ -420,8 +444,24 @@ async function renderLoop(data) {
         <input id="lpby" placeholder="이름" style="width:90px"><button class="btn sm" id="lpadd">추가</button></div>
       ${last?`<div style="margin-top:8px"><button class="btn sm line" id="lpans">코파일럿 답 읽기 (${last.round}판)</button> <label class="btn sm line">답 파일 올리기<input type="file" accept=".json" id="lpansf" style="display:none"></label></div>`:""}</details>
     ${done.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">처리한 코멘트 ${done.length}</summary>${done.map(cmt).join("")}</details>`:""}
-    ${d.prompt?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">지금 프롬프트 (${last.round}판) 보기</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:420px;overflow:auto;background:#f6f7f6;padding:10px">${esc(d.prompt)}</pre></details>`:""}`;
+    ${d.prompt?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">지금 프롬프트 (${last.round}판) 보기</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:420px;overflow:auto;background:#f6f7f6;padding:10px">${esc(d.prompt)}</pre></details>`:""}</details>`;
   box.innerHTML = h;
+  const wz = async (path, body) => { try { await post(P(path), body); renderLoop(); } catch(e) { toast(e.message, true); } };
+  if ($("#wz0")) $("#wz0").onclick = () => loopMake();
+  if ($("#wzcopy")) $("#wzcopy").onclick = async () => { try { const t = await (await fetch(F(N,"prompt"))).text();
+      try { await navigator.clipboard.writeText(t); } catch(_) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+      toast(`${N}판 프롬프트를 복사했습니다 - 코파일럿 채팅에 붙여 넣으세요`); } catch(e) { toast(e.message, true); } };
+  if ($("#wzseen")) $("#wzseen").onclick = () => wz("loop/reviewed", {round:N, value:true});
+  if ($("#wzback")) $("#wzback").onclick = () => wz("loop/reviewed", {round:N, value:false});
+  if ($("#wzapply")) $("#wzapply").onclick = async () => { const items = curOpen.filter(c => c.kind === "PROMPT").map(c => ({id:c.id,
+      take: box.querySelector(`[data-wzt="${c.id}"]`).checked, scope: (box.querySelector(`[data-wzs="${c.id}"]`)||{}).value}));
+    const bt = $("#wzapply"); bt.disabled = true; bt.textContent = "만드는 중…";
+    try { const r = await post(P("loop/apply"), {items}); toast(`${r.round}판을 만들었습니다 · 들어간 규칙 ${r.rules.length}개`); renderLoop(); } catch(e) { toast(e.message, true); bt.disabled = false; } };
+  if ($("#wzfin")) $("#wzfin").onclick = async () => {
+    if (curOpen.length && !confirm(`반영하지 않은 코멘트 ${curOpen.length}개가 있습니다. 그대로 두고 ${N}판으로 완성할까요?`)) return;
+    const bt = $("#wzfin"); bt.disabled = true; bt.textContent = "묶는 중…";
+    try { renderLoop(await post(P("loop/finalize"), {round:N})); toast(`${N}판으로 완성했습니다 - 제출 zip을 받으세요`); } catch(e) { toast(e.message, true); bt.disabled = false; } };
+  if ($("#wzreopen")) $("#wzreopen").onclick = () => wz("loop/reviewed", {round:N, value:true, unfinal:true});
   const send = async body => { try { renderLoop(await post(P("loop/comment"), body)); } catch(e) { toast(e.message, true); } };
   $("#lpmk").onclick = () => loopMake();
   const ans = async body => { try { const r = await post(P("loop/answers"), body); const im = r.imported || {};
@@ -2135,10 +2175,10 @@ async function renderTwin(m) {
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 10</div><h1>3D 인계</h1>
     <p class="lead">배관팀 3D 모델(Three.js HTML) 위에 계장 레이어(트레이·케이블·JB·서포트)를 얹은 <b>보강 모델</b>과 회사 AI 플랫폼 <b>표준 인계 7종</b>을 만듭니다. 원본 모델은 바꾸지 않습니다.</p></div>
-    <div style="display:flex;gap:8px"><button class="btn" id="twmk" ${d.model?"":"disabled"}>다음 판 만들기 (프롬프트 + 7종)</button></div></div>
+    </div>
   <div style="display:flex;gap:20px;align-items:flex-start">
   <div style="flex:1;min-width:0">
-    <div class="panel" id="lpbox" style="border-top:4px solid var(--blue)"><h2>3D 구현 루프</h2><div class="empty">불러오는 중…</div></div>
+    <div class="panel" id="lpbox" style="border-top:4px solid var(--blue)"><h2>3D 만들기</h2><div class="empty">불러오는 중…</div></div>
     <details id="twmore" ${S.twMore?"open":""}><summary style="cursor:pointer;margin:6px 0 12px;font-weight:600">자세히 (Seed · 주문 · 좌표 맞춤 · 랙/충돌 · AI 리뷰 · 인계 세트 · 기대값 잠금)</summary>
     ${d.model&&od?orderBox(od, d):""}
     <div class="panel"><h2>1. 배관 3D 모델 (Seed)</h2>
