@@ -79,6 +79,14 @@
     document.body.append(pv);
   }
 
+  // v13.17 vague comment: too short, or only "여기 / 이상 / 확인" words with nothing to change
+  function vague(t) {
+    const c = t.replace(/[\s.,!?~·\-]/g, "");
+    if (c.length < 8) return true;
+    const rest = c.replace(/여기|거기|이거|저거|이부분|이곳|이상함|이상해|이상|확인|수정|필요|요망|바람|좀|요|함/g, "");
+    return rest.length < 4;
+  }
+
   function grab() {
     const cs = [...document.querySelectorAll("canvas")].filter(c => c.width * c.height > 0);
     if (!cs.length) return null;
@@ -115,10 +123,17 @@
     const xy = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * Hh / r.height]; };
     cv.onpointerdown = ev => { cv.setPointerCapture(ev.pointerId); const p = xy(ev); cur = mode === "pen" ? { k: "pen", pts: [p] } : { k: mode, a: p, b: p }; };
     cv.onpointermove = ev => { if (!cur) return; const p = xy(ev); if (cur.k === "pen") cur.pts.push(p); else cur.b = p; draw(); };
-    cv.onpointerup = () => { if (cur) { marks.push(cur); cur = null; draw(); } };
+    let tgtTouched = false;
+    const autoTarget = () => {                       // v13.17: objects inside the marks -> 대상 (unless the person typed one)
+      let ids = [];
+      try { ids = window.__PIDIO_PICK ? window.__PIDIO_PICK(marks, W, Hh) : []; } catch (e) { ids = []; }
+      const box = side.querySelector("#pc-ids"); if (box) box.textContent = marks.length ? (ids.length ? "표시 안: " + ids.join(", ") : "표시 안에 계장 객체 없음") : "";
+      if (!tgtTouched && ids.length) side.querySelector("#pc-g").value = ids.join(", ");
+    };
+    cv.onpointerup = () => { if (cur) { marks.push(cur); cur = null; draw(); autoTarget(); } };
 
     const tool = (k, t) => { const b = H("button", { type: "button", textContent: t }); b.onclick = () => { mode = k; tb.querySelectorAll("button[data-k]").forEach(x => x.classList.toggle("on", x.dataset.k === k)); }; b.dataset.k = k; if (k === mode) b.classList.add("on"); return b; };
-    const undo = H("button", { type: "button", textContent: "↶ 되돌리기" }); undo.onclick = () => { marks.pop(); draw(); };
+    const undo = H("button", { type: "button", textContent: "↶ 되돌리기" }); undo.onclick = () => { marks.pop(); draw(); autoTarget(); };
     const tb = H("div", { className: "tools" }, [tool("circle", "◯ 동그라미"), tool("arrow", "➜ 화살표"), tool("pen", "✎ 펜"), undo]);
 
     const by = (() => { try { return localStorage.getItem("pidio_by") || ""; } catch (e) { return ""; } })();
@@ -126,10 +141,12 @@
     side.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">코멘트 남기기 ${CFG.round != null ? `<small style="opacity:.7">· ${CFG.round}판 3D</small>` : ""}</b>
         <button type="button" id="pc-x" title="닫기 (적은 게 있으면 저장)" style="font-size:18px;line-height:1;padding:4px 10px">✕</button></div>
-      <div>무엇이 이상한가요? (한 줄이면 충분)</div>
-      <textarea id="pc-t" rows="3" placeholder="예: 랙 교차부에서 트레이가 끊겨 보임 / 이 JB는 기둥 쪽으로"></textarea>
-      <div>대상 <small style="opacity:.7">(마지막으로 클릭한 객체 번호, 비워도 됨)</small></div>
+      <div>무엇을 → 어떻게 고칠까요?</div>
+      <div style="font-size:12px;opacity:.75;line-height:1.5">코파일럿은 사진을 보지 않고 <b>이 글</b>만 읽습니다.<br>예) 트레이 색 → 하늘색으로 · JB → 기둥 쪽으로 붙이기 · 랙 교차부 트레이 → 엘보로 잇기</div>
+      <textarea id="pc-t" rows="3" placeholder="무엇을 → 어떻게"></textarea>
+      <div>대상 <small style="opacity:.7">(동그라미 · 화살표 안 객체를 자동으로 채움, 고쳐도 됨)</small></div>
       <input type="text" id="pc-g" value="${lastId.replace(/"/g, "")}" placeholder="TR-10-005 / JB-10-DA-01 / 위치를 말로">
+      <div id="pc-ids" style="font-size:12px;color:#fbbf24"></div>
       <div>무엇을 고칠까요?</div>
       <label class="opt"><input type="radio" name="pc-k" value="PROMPT" checked> 그리는 방법 고치기<small>3D 모양·색·이음새 (다음 판 프롬프트에 규칙으로)</small></label>
       <label class="opt"><input type="radio" name="pc-k" value="BASE"> 배치·물량 고치기<small>JB 위치·경로·트레이 크기 (앱 STEP 6~9에서 고침)</small></label>
@@ -143,13 +160,16 @@
     ["keydown", "keyup", "keypress", "wheel"].forEach(t => ov.addEventListener(t, ev => { ev.stopPropagation(); if (t === "keydown" && ev.key === "Escape") closeX(); }, false));
     document.body.append(ov);
     const close = () => ov.remove();
+    side.querySelector("#pc-g").addEventListener("input", () => { tgtTouched = true; });
     side.querySelector("#pc-no").onclick = () => { if (!side.querySelector("#pc-t").value.trim() && !marks.length || confirm("이 코멘트를 저장하지 않고 버릴까요?")) close(); };
-    const closeX = () => side.querySelector("#pc-t").value.trim() ? save() : close();   // ✕ / Esc: save what was written
+    const closeX = () => side.querySelector("#pc-t").value.trim() ? save(true) : close();   // ✕ / Esc: save what was written
     side.querySelector("#pc-x").onclick = closeX;
     side.querySelector("#pc-t").focus();
-    const save = async () => {
+    let warned = false;
+    const save = async (force) => {
       const text = side.querySelector("#pc-t").value.trim(), m = side.querySelector("#pc-m");
-      if (!text) { m.textContent = "무엇이 이상한지 한 줄 적어 주세요."; m.style.color = "#fca5a5"; return; }
+      if (!text) { m.textContent = "무엇을 → 어떻게 고칠지 한 줄 적어 주세요."; m.style.color = "#fca5a5"; return; }
+      if (force !== true && !warned && vague(text)) { warned = true; m.innerHTML = "⚠ 코파일럿이 알아듣기 어려운 글 같습니다. <b>무엇을 → 어떻게</b>로 조금 더 적어 주세요. (그대로 저장하려면 '저장'을 한 번 더)"; m.style.color = "#fcd34d"; return; }
       const name = side.querySelector("#pc-b").value.trim();
       try { localStorage.setItem("pidio_by", name); } catch (e) { /* private window */ }
       const body = { text, target: side.querySelector("#pc-g").value.trim(), kind: side.querySelector("input[name=pc-k]:checked").value,

@@ -709,6 +709,30 @@ INJECT = r"""
   window.__PIDIO_VIEW = (typeof camera !== 'undefined' && typeof controls !== 'undefined') ? {
     get: () => ({ p: camera.position.toArray().map(n => +n.toFixed(2)), t: controls.target.toArray().map(n => +n.toFixed(2)) }),
     go: v => tween(new THREE.Vector3(...v.p), new THREE.Vector3(...v.t)) } : null;
+  // v13.17 objects inside a capture mark (circle / arrow head / pen box), by projecting their points with the camera - no AI
+  const PICKS = [];
+  INST.trays.forEach(t => { for (let k = 0; k <= 10; k++) PICKS.push([t.id, 'inst_tray', [t.a[0] + (t.b[0] - t.a[0]) * k / 10, t.a[1] + (t.b[1] - t.a[1]) * k / 10, t.a[2] + (t.b[2] - t.a[2]) * k / 10]]); });
+  INST.jbs.forEach(j => PICKS.push([j.id, 'inst_jb', j.p]));
+  INST.supports.forEach(x => PICKS.push([x.id, 'inst_support', x.p]));
+  (INST.joints || []).forEach(x => PICKS.push([x.id, 'inst_support', x.p]));
+  window.__PIDIO_PICK = (marks, W, H) => {
+    if (typeof camera === 'undefined') return [];
+    const hit = new Map(), v = new THREE.Vector3();
+    const inside = (m, x, y) => {
+      if (m.k === 'circle') { const cx = (m.a[0] + m.b[0]) / 2, cy = (m.a[1] + m.b[1]) / 2, rx = Math.abs(m.b[0] - m.a[0]) / 2 + 6, ry = Math.abs(m.b[1] - m.a[1]) / 2 + 6;
+        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; return d <= 1 ? d : -1; }
+      if (m.k === 'arrow') { const r = Math.max(30, W * 0.04), d = Math.hypot(x - m.b[0], y - m.b[1]) / r; return d <= 1 ? d : -1; }
+      const xs = m.pts.map(q => q[0]), ys = m.pts.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return x >= x0 - 6 && x <= x1 + 6 && y >= y0 - 6 && y <= y1 + 6 ? 0.5 : -1;
+    };
+    for (const [id, g, p] of PICKS) {
+      if (G[g] && !G[g].visible) continue;
+      v.set(p[0], p[1], p[2]).project(camera); if (v.z > 1 || v.z < -1) continue;
+      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
+      for (const m of marks) { const d = inside(m, x, y); if (d >= 0) { const o = hit.get(id); if (o === undefined || d < o) hit.set(id, d); } }
+    }
+    return [...hit.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]).slice(0, 8);
+  };
   console.log('[pid_io] INST layer', INST.counts);
 }
 """
