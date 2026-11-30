@@ -3137,7 +3137,8 @@ def open_app_window(url: str) -> bool:
     prof.mkdir(parents=True, exist_ok=True)
     try:
         proc = subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={prof}", "--window-size=1600,1000",
-                                 "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"])
+                                 "--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
+                                 "--disable-extensions", "--disable-sync"])   # v13.18: no extension welcome pages (e.g. Listly) in the app window
     except Exception:                                      # noqa: BLE001
         webbrowser.open(url)
         return False
