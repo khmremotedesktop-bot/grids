@@ -20,9 +20,15 @@ META = {"schema_version": SCHEMA, "profile_id": PROFILE, "scope_rev": "scopeRev0
 
 # ------------------------------------------------------------------ 기준값
 K = {}
-with open(KIT / "A_팀기준값.csv", encoding="utf-8-sig") as f:
-    for r in csv.DictReader(f):
-        K[r["ID"]] = r
+# 엑셀이 'CSV (쉼표로 분리)'로 저장하면 CP949가 되므로 둘 다 읽는다
+_raw = (KIT / "A_팀기준값.csv").read_bytes()
+try:
+    _txt = _raw.decode("utf-8-sig")
+except UnicodeDecodeError:
+    _txt = _raw.decode("cp949")
+    (KIT / "A_팀기준값.csv").write_text(_txt, encoding="utf-8-sig")   # UTF-8(BOM)으로 되돌려 저장
+for r in csv.DictReader(_txt.splitlines()):
+    K[r["ID"]] = r
 
 
 def kv(k):
@@ -328,7 +334,7 @@ def main():
     })
 
     # 물량표 양식 (Q9)
-    with open(OUT / "물량표_양식.csv", "w", encoding="utf-8", newline="") as f:
+    with open(OUT / "물량표_양식.csv", "w", encoding="utf-8-sig", newline="") as f:   # 엑셀용 BOM
         w = csv.writer(f)
         w.writerow(["scope_id", "구분 (사양 · 크기 · 폭 × 단)", "단위", "raw (records 합)", "할증율", "margin_value", "합계", "가닥 · 개수", "그림 생략 포함 수", "rule_id", "근거 (evidence 파일 · 행)"])
         for sid, name, typ, spec, unit, rid, *_ in DIRECT:
