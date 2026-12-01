@@ -823,7 +823,7 @@ async function renderProjects(m) {
       : `<div class="empty">아직 프로젝트가 없습니다. 오른쪽에서 새로 만드세요.</div>`}
       ${(d.trash||[]).length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px">휴지통 ${d.trash.length} <span class="def">(지운 프로젝트 - 폴더 projects\\_휴지통)</span></summary>
         <table class="mini">${d.trash.map(x=>`<tr><td>${esc(x.name)}</td><td style="font-size:12px">${esc(x.at)} 지움</td><td style="text-align:right"><button class="btn sm line" data-rs="${esc(x.dir)}">되살리기</button></td></tr>`).join("")}</table>
-        <p class="xnote">완전히 없애려면 탐색기에서 _휴지통 폴더 안을 지우세요.</p></details>`:""}
+        <p class="xnote">예전에 지운 프로젝트입니다 (지금은 지우면 Windows 휴지통으로 갑니다). 공간을 비우려면 → <button class="btn sm line" id="trashempty">Windows 휴지통으로 보내기</button> (거기서 '복원'하면 되살아남)</p></details>`:""}
     </div>
     <div>
     <div class="panel">
@@ -842,7 +842,7 @@ async function renderProjects(m) {
     </div>
   </div>`;
   const upd = async f => { if (!f) return; if (!/\.zip$/i.test(f.name)) return toast("zip 파일을 넣으세요", true);
-    if (!confirm(`'${f.name}'으로 프로그램을 바꿀까요?\n(projects 폴더는 그대로, 지금 프로그램은 _이전버전 폴더에 보관)`)) return;
+    if (!confirm(`'${f.name}'으로 프로그램을 바꿀까요?\n(projects 폴더는 그대로, 지금 프로그램은 _이전버전 폴더에 보관 - 최근 5개만 남김)`)) return;
     try { const r = await api("update", {method:"POST", body:f});
       alert(`업데이트했습니다: ${r.old} → ${r.new} (파일 ${r.files}개)\n이전 프로그램: ${r.backup}\n\n확인을 누르면 프로그램이 닫힙니다. 실행.bat(또는 바로가기)으로 다시 켜세요.`);
       try { await post("shutdown", {}); } catch(_) {} document.body.innerHTML = '<p style="padding:40px;font:16px sans-serif">업데이트 완료 - 실행.bat으로 다시 켜세요.</p>'; }
@@ -851,9 +851,12 @@ async function renderProjects(m) {
   uz.ondrop = e => { e.preventDefault(); uz.style.background = ""; upd(e.dataTransfer.files[0]); }; $("#updf").onchange = e => upd(e.target.files[0]);
   api("app_settings").then(x => { const v = $("#appver"); if (v && x && x.version) v.textContent = x.version; }).catch(()=>{});
   m.querySelectorAll("[data-del]").forEach(b => b.onclick = async ev => { ev.stopPropagation(); const n = b.dataset.del;
-    const c = prompt(`'${n}' 프로젝트를 지웁니다.\n(휴지통으로 옮겨지고, 아래 '휴지통'에서 되살릴 수 있습니다)\n\n확인하려면 프로젝트 이름을 그대로 입력하세요:`);
+    const c = prompt(`'${n}' 프로젝트를 지웁니다.\n(Windows 휴지통으로 갑니다. 되살리려면 휴지통에서 '복원' → 프로젝트 목록에 다시 나타납니다)\n\n확인하려면 프로젝트 이름을 그대로 입력하세요:`);
     if (c === null) return; if (c.trim() !== n) return toast("이름이 달라서 지우지 않았습니다", true);
-    try { await post("projects", {delete:n, confirm:c.trim()}); if (S.project === n) S.project = null; toast(`'${n}'을 휴지통으로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
+    try { const r = await post("projects", {delete:n, confirm:c.trim()}); if (S.project === n) S.project = null;
+      toast(r.where === "windows" ? `'${n}'을 Windows 휴지통으로 보냈습니다 (되살리기: 휴지통에서 '복원')` : `'${n}'을 앱 휴지통(projects\\_휴지통)으로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
+  if ($("#trashempty")) $("#trashempty").onclick = async () => { if (!confirm("앱 휴지통(projects\\_휴지통)의 지운 프로젝트를 모두 Windows 휴지통으로 보낼까요?\n(Windows 휴지통에서 '복원'하면 _휴지통 폴더로 돌아옵니다)")) return;
+    try { const r = await post("projects", {trash_empty:true}); toast(`${r.moved}개를 Windows 휴지통으로 보냈습니다${r.left?` · ${r.left}개는 못 보냄`:""}`, !!r.left); renderProjects(m); } catch(e) { toast(e.message, true); } };
   m.querySelectorAll("[data-tidy]").forEach(b => b.onclick = async ev => { ev.stopPropagation(); const n = b.dataset.tidy;
     try { const r = await post(`p/${encodeURIComponent(n)}/tidy`, {}); toast(`옛 출력 ${r.moved}개를 ${r.to}로 옮겼습니다`); renderProjects(m); } catch(e) { toast(e.message, true); } });
   m.querySelectorAll("[data-rs]").forEach(b => b.onclick = async () => {
