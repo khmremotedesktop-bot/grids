@@ -1562,7 +1562,16 @@ def loop_view(name: str):
     d = pdir(name)
     rs = LP.rounds(d)
     lay = _layer_state(name)
-    out = {"rounds": rs, "comments": LP.load_rules(d)["comments"], "next": len(rs), "prompt": None,
+    from .. import orders as OR
+    com_, off_ = OR.load_common(HOME), LP.common_off(d)
+    learned = [r for r in com_.get("rules", []) if r.get("src") in ("comment", "lesson") and r.get("status") != "RETIRED"]
+    now_ids = [x[0] for x in LP.common_drawing_rules(com_, LP.load_rules(d)["comments"], off_)]
+    last_ids = set((rs[-1].get("common_ids") or []) if rs else [])
+    out = {"common": {"version": com_.get("version"), "off": off_, "new_for_last": [i for i in now_ids if i not in last_ids] if rs else [],
+                      "dropped_for_last": [i for i in last_ids if i not in now_ids] if rs else [],
+                      "rules": [{"id": r["id"], "title": r.get("title") or "", "text": LP._rule_text(com_, r["id"]), "on": r["id"] not in off_,
+                                 "by": r.get("by") or "", "at": r.get("at") or ""} for r in learned]},
+           "rounds": rs, "comments": LP.load_rules(d)["comments"], "next": len(rs), "prompt": None,
            "layer": {"round": lay.get("round"), "at": lay.get("at"), "reset": bool(lay.get("reset")), "has": bool(lay.get("code"))}}
     if rs:
         try:
@@ -1631,9 +1640,10 @@ def loop_make(name: str, seven_only: bool = False):
     # v13.14 코파일럿 작업 키트: 작업본.html (Seed + 연결) + inst_layer.js (우리 그리기 코드) + inst_data.js + 시작하세요.md
     inst_full = json.loads((od / "STRUCTURED_MODEL_DATA_FULL.json").read_text(encoding="utf-8"))
     lay_ = _layer_state(name)                             # v13.19: 지난 답안 (the last accepted inst_layer.js) unless reset
+    com_, off_ = OR.load_common(HOME), LP.common_off(d)
     cz = LP.make_kit(pk, n, d / "input" / files["model3d"], inst_full, rules, name,
-                     lay_.get("code") if not lay_.get("reset") else None, lay_.get("round"), OR.load_common(HOME))
-    rd = {"round": n, "czip": cz.name, "layer_from": None if lay_.get("reset") or not lay_.get("code") else lay_.get("round"), "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
+                     lay_.get("code") if not lay_.get("reset") else None, lay_.get("round"), com_, off_)
+    rd = {"round": n, "czip": cz.name, "common_ids": [x[0] for x in LP.common_drawing_rules(com_, rules, off_)], "common_ver": com_.get("version"), "layer_from": None if lay_.get("reset") or not lay_.get("code") else lay_.get("round"), "at": time.strftime("%Y-%m-%d %H:%M"), "set": od.name, "package": pk.name, "revs": meta_,
           "prompt_sha": hashlib.sha256((pk / LP.PROMPT_NAME).read_bytes()).hexdigest()[:16],
           "rules": [c["rule_id"] for c in rules if c["status"] == "APPLIED" and c.get("rule_id")],
           "applied_comments": [c["id"] for c in rules if c.get("round_applied") == n],
@@ -1647,6 +1657,29 @@ def loop_make(name: str, seven_only: bool = False):
         shutil.rmtree(lt, ignore_errors=True)
         shutil.copytree(pk, lt)
     return {**rd, "files": [od.name]}
+
+
+def loop_kit_refresh(name: str, n: int):
+    """v13.19 '최신 규칙으로 숙제 다시 만들기': same 판, same data and drawing code, only 시작하세요.md gets the rules as of now."""
+    from .. import loop3d as LP, orders as OR
+    d = pdir(name)
+    rs = LP.rounds(d)
+    rd = next((x for x in rs if x["round"] == n), None)
+    if not rd or not rd.get("czip"):
+        raise ValueError("이 판에는 코파일럿 숙제가 없습니다")
+    if rd.get("ai3d"):
+        raise ValueError(f"{n}판은 이미 코파일럿 답을 받았습니다 - 최신 규칙은 다음 판에 들어갑니다 ('{len(rs)}판 바로 만들기')")
+    pk = _loop_pkg(name, rd)
+    kd = pk / LP.KIT_DIR
+    inst_full = json.loads((find_out(name, rd["set"]) / "STRUCTURED_MODEL_DATA_FULL.json").read_text(encoding="utf-8"))
+    layer = (kd / LP.LAYER_NAME).read_text(encoding="utf-8") if rd.get("layer_from") is not None and (kd / LP.LAYER_NAME).exists() else None
+    rules = LP.load_rules(d)["comments"]
+    com_, off_ = OR.load_common(HOME), LP.common_off(d)
+    cz = LP.make_kit(pk, n, d / "input" / meta(name)["files"]["model3d"], inst_full, rules, name, layer, rd.get("layer_from"), com_, off_)
+    rd.update(czip=cz.name, common_ids=[x[0] for x in LP.common_drawing_rules(com_, rules, off_)], common_ver=com_.get("version"),
+              kit_refreshed=time.strftime("%Y-%m-%d %H:%M"))
+    LP.save_rounds(d, rs)
+    return loop_view(name)
 
 
 def _layer_state(name: str) -> dict:
@@ -2817,6 +2850,13 @@ class H(BaseHTTPRequestHandler):
                 if sub == "make" and method == "POST":
                     b = self._json()
                     return self._send(200, loop_make(name, bool(b.get("seven_only"))))
+                if sub == "kit_refresh" and method == "POST":   # v13.19: 최신 규칙으로 숙제 다시 만들기 (같은 판)
+                    return self._send(200, loop_kit_refresh(name, int(self._json()["round"])))
+                if sub == "common_off" and method == "POST":    # v13.19: 이 프로젝트에서만 공통 규칙 끄기 / 켜기
+                    b = self._json()
+                    off = [x for x in LP.common_off(pdir(name)) if x != b["id"]] + ([b["id"]] if b.get("off") else [])
+                    (pdir(name) / "common_off.json").write_text(json.dumps(off, ensure_ascii=False), encoding="utf-8")
+                    return self._send(200, loop_view(name))
                 if sub == "layer" and method == "POST":    # v13.19: 다음 판은 원래 그리기 코드로 처음부터 / 지난 답안으로 되돌리기
                     st = _layer_state(name)
                     st["reset"] = bool(self._json().get("reset"))

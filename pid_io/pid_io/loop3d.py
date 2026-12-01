@@ -932,18 +932,26 @@ def attach_mode(seed: str) -> str:
     return "정밀" if ok else "기본"
 
 
-def common_drawing_rules(common: dict | None, rules: list) -> list:
+def common_off(pdir: Path) -> list:
+    """v13.19: common rules switched off for this project only (common_off.json) - they stay in the company protocol."""
+    try:
+        return list(json.loads((Path(pdir) / "common_off.json").read_text(encoding="utf-8")))
+    except Exception:                                    # noqa: BLE001
+        return []
+
+
+def common_drawing_rules(common: dict | None, rules: list, off: list | None = None) -> list:
     """v13.19: '항상' rules learned from 3D comments (any project) = common protocol rules with src comment / lesson.
     The ones that came from this project's own comments are already in the project list - not twice."""
     own = {r.get("common_id") for r in rules if r.get("common_id")}
     return [(r["id"], r.get("title") or "", _rule_text(common, r["id"]) or "") for r in (common or {}).get("rules", [])
-            if r.get("src") in ("comment", "lesson") and r["id"] not in own and r.get("status") != "RETIRED"]
+            if r.get("src") in ("comment", "lesson") and r["id"] not in own and r.get("status") != "RETIRED" and r["id"] not in (off or [])]
 
 
 def start_md(project: str, n: int, rules: list, counts: dict, mode: str = "정밀", layer_from: int | None = None,
-             common: dict | None = None) -> str:
+             common: dict | None = None, off: list | None = None) -> str:
     act = [r for r in rules if r.get("status") == "APPLIED" and r.get("kind") == "PROMPT" and r.get("rule_id")]
-    com = common_drawing_rules(common, rules)
+    com = common_drawing_rules(common, rules, off)
     L = [f"# 시작하세요 — 계장 3D · {project} · {n}판", ""]
     if layer_from is not None:
         L += [f"> **이번 `{LAYER_NAME}`은 {layer_from}판에서 받아 들인 코드(지난 답안)입니다.** 이미 반영된 규칙은 그대로 두고, "
@@ -987,7 +995,7 @@ ACCEPTED_LAYER = "accepted_" + LAYER_NAME      # v13.19: the inst_layer.js the p
 
 
 def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, project: str,
-             layer_code: str | None = None, layer_from: int | None = None, common: dict | None = None) -> Path:
+             layer_code: str | None = None, layer_from: int | None = None, common: dict | None = None, off: list | None = None) -> Path:
     """layer_code = the previous 판's accepted inst_layer.js (지난 답안) - the new 판 starts from it, not from a blank page."""
     kd = Path(pkg) / KIT_DIR
     kd.mkdir(exist_ok=True)
@@ -996,7 +1004,7 @@ def make_kit(pkg: Path, n: int, seed_path: Path, inst: dict, rules: list, projec
     (kd / LAYER_NAME).write_text(layer_code or layer_js(), encoding="utf-8")
     (kd / DATA_NAME).write_text(data_js(inst), encoding="utf-8")
     (kd / START_NAME).write_text(start_md(project, n, rules, inst_slim(inst)["counts"], attach_mode(seed_txt),
-                                          layer_from if layer_code else None, common), encoding="utf-8")
+                                          layer_from if layer_code else None, common, off), encoding="utf-8")
     z = Path(pkg) / f"{PROFILE}_R{n}_코파일럿.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in (START_NAME, WORK_NAME, LAYER_NAME, DATA_NAME):
