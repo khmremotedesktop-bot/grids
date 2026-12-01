@@ -136,6 +136,39 @@
       "independent": false
     },
     {
+      "case_id": "TC-CHANGED-3D",
+      "test_type": "CHANGED",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "배관 3D 새 Rev (PLOT 변경 반영) → Q1부터 다시, 계장이 따라감 (C-IN-04)",
+        "changes": {
+          "baseline": "<새 배관 3D 파일 · Rev>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
       "case_id": "TC-MISSING-RACKEL",
       "test_type": "MISSING",
       "rule_ids": [

@@ -15,7 +15,7 @@ KIT = Path(__file__).resolve().parent.parent
 OUT = KIT / "F_7종_양식"
 SCHEMA = "AI3D-HANDOFF-1.1"
 PROFILE = "T1-CI"
-KIT_REV = "TEAM-R01"
+KIT_REV = "TEAM-R02"
 META = {"schema_version": SCHEMA, "profile_id": PROFILE, "scope_rev": "scopeRev01", "rule_rev": "ruleRev01", "model_rev": "R01"}
 
 # ------------------------------------------------------------------ 기준값
@@ -95,11 +95,11 @@ RULES = {
         ("S2", "d = |ΔX| + |ΔZ| + |EL(K-RT-08) − EL(K-JB-16)|, 수평 < K-CB-10이면 K-CB-10 (C-CB-02)", "d"),
         ("S3", "L = ceil(d × K-CB-09 × (1 + K-GEN-01) / K-GEN-02) × K-GEN-02", "length"),
         ("S4", "출력 = 사양별 m 합 (가닥 수 같이 표시)", "CI-CB-FIELD")]),
-    "R-CB-MULTI": ("JB 멀티 케이블 길이 (JB → 룸)", ["K-CB-04", "K-CB-05", "K-RT-01", "K-RT-02", "K-RT-04", "K-RT-05", "K-RT-06", "K-RT-07", "K-RT-09", "K-TR-09", "K-GEN-01", "K-GEN-02", "K-GEN-04"], [
+    "R-CB-MULTI": ("JB 멀티 케이블 길이 (JB → 룸)", ["K-RT-10", "K-RT-11", "K-RT-12", "K-RT-13", "K-CB-04", "K-CB-05", "K-RT-01", "K-RT-02", "K-RT-04", "K-RT-05", "K-RT-06", "K-RT-07", "K-RT-09", "K-TR-09", "K-GEN-01", "K-GEN-02", "K-GEN-04"], [
         ("S1", "JB당 1가닥, 크기 = JB 크기 (K-CB-05), 굵기 · 차폐 K-CB-04 (C-CB-03)", "multi_cables"),
-        ("S2", "경로: 1 m 격자 4방향, 랙 칸 비용 1 / 랙 밖 K-RT-02, 3D 장비 상자 통과 불가. 룸(K-GEN-04)에서 최단 경로 (C-RT-01)", "route"),
+        ("S2", "경로: 3D 위 1 m 격자 4방향, 랙 칸 비용 1 / 랙 밖 K-RT-02, 3D 장비 상자 · 기초 · 건물 통과 불가, 경계석 · 전기 띠 K-RT-12 안 막음. 룸(K-GEN-04)에서 최단 경로 (C-RT-01)", "route"),
         ("S3", "랙 칸 = 3D 랙 중심선 ± (폭/2 + K-RT-06). 경로 · 트레이 종류 · 높이 모두 이 한 가지 판정 (C-RT-02)", "rack_cells"),
-        ("S4", "높이: 랙 칸 = 그 랙 cable_el (K-TR-09), 랙 밖 = K-RT-07, 출발 JB EL → 룸 인입 K-RT-09. 오르내림 높이 합산 (C-RT-03)", "path_3d"),
+        ("S4", "높이: 랙 칸 = 그 랙 cable_el (K-TR-09), 랙 밖 = K-RT-07, 출발 JB 중심 EL → 룸 인입 K-RT-09. 오르내림 높이 합산, 라이저는 랙 밖 · 금지 위치(K-RT-13) 피함, 메인 트레이 아래로 빠짐 (C-RT-03)", "path_3d"),
         ("S5", "L = ceil((수평 + 오르내림) × (1 + K-GEN-01) / K-GEN-02) × K-GEN-02 (C-RT-04)", "length"),
         ("S6", "출력 = 사양별 m 합", "CI-CB-MULTI")]),
     "R-CB-PKG": ("패키지 직결 멀티 (UCP → 룸)", ["K-IO-07", "K-IO-08", "K-CB-04", "K-CB-06", "K-JB-02", "K-GEN-01", "K-GEN-02"], [
@@ -116,13 +116,14 @@ RULES = {
         ("S1", "패키지 통신 포트마다 1가닥 (K-IO-09), 사양 K-CB-08 (C-CB-06)", "comm_cables"),
         ("S2", "경로 · 길이 = R-CB-MULTI S2~S5", "length"),
         ("S3", "출력 = 사양별 m 합", "CI-CB-COMM")]),
-    "R-TR-LADDER": ("사다리 트레이 (랙 위)", ["K-TR-01", "K-TR-02", "K-TR-03", "K-TR-04", "K-TR-05", "K-TR-06", "K-TR-07", "K-TR-08", "K-CB-12", "K-CB-13", "K-CB-14", "K-CB-15", "K-RT-05"], [
-        ("S1", "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 랙 칸 구간만 (C-TR-01)", "segments"),
+    "R-TR-LADDER": ("사다리 트레이 (랙 위)", ["K-TR-17", "K-TR-01", "K-TR-02", "K-TR-03", "K-TR-04", "K-TR-05", "K-TR-06", "K-TR-07", "K-TR-08", "K-CB-12", "K-CB-13", "K-CB-14", "K-CB-15", "K-RT-05"], [
+        ("S0", "받침 구조물(랙 · 오버브리지 · 서브 랙)이 3D에 있는 칸에만 사다리 트레이. 받침 없으면 트레이 없음 - 물량 · 그림 모두 (K-TR-17, C-TR-00)", "supported_cells"),
+        ("S1", "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 받침 있는 랙 칸 구간만 (C-TR-01)", "segments"),
         ("S2", "구분: 신호 / 통신(K-TR-06) / IS(K-TR-07) (C-TR-02)", "classes"),
         ("S3", "A = Σ π/4 × OD² (OD = K-CB-12~15). 폭 = K-TR-01 중 A ≤ 폭 × K-TR-02 × K-TR-03 최소. 900으로 넘치면 n = ceil(A / (900 × K-TR-02 × K-TR-03)) 단 (C-TR-03)", "width_tiers"),
         ("S4", "raw = Σ 구간 길이 × 단 (구분 · 폭별), margin = raw × K-TR-08 (따로 적음) (C-TR-05)", "CI-TR-LADDER")]),
-    "R-UG-TRENCH": ("UG 케이블 트렌치", ["K-UG-01", "K-UG-02", "K-UG-03", "K-UG-04", "K-UG-05", "K-RT-03", "K-RT-07", "K-RT-05"], [
-        ("S1", "R-TR-LADDER S1의 구간 중 랙 칸이 아닌 간선 구간 (K-RT-03)", "segments"),
+    "R-UG-TRENCH": ("UG 케이블 트렌치", ["K-RT-12", "K-UG-01", "K-UG-02", "K-UG-03", "K-UG-04", "K-UG-05", "K-RT-03", "K-RT-07", "K-RT-05"], [
+        ("S1", "R-TR-LADDER S1의 구간 중 받침 있는 랙 칸이 아닌 간선 구간 (K-RT-03). 중심선 · 끝점은 기초 · 경계석 · 전기 띠 밖 (K-RT-12, C-UG-00)", "segments"),
         ("S2", "폭 = K-UG-01 중 A ≤ 폭 × K-UG-02 × K-UG-03 최소, 1200 넘치면 브래킷 단 추가 (C-UG-01)", "width"),
         ("S3", "번호: 분기 없이 이어지고 폭 · 단이 같으면 한 줄 = UG-nnn, 구간 UG-nnn/k (C-UG-02)", "runs"),
         ("S4", "raw = Σ 길이 (폭별), margin = raw × K-UG-05 따로 (C-UG-03)", "CI-UG-TRENCH")]),
@@ -185,9 +186,13 @@ def main():
         ("F-RACK-EL", "E-RACK", "racks[].cable_el", "number", "m", "케이블 단 EL (K-TR-09)"),
         ("F-EQ-BOX", "E-EQUIPMENT", "equipment[].box", "array", "m", "3D 장비 상자 최소 · 최대"),
         ("F-ROOM-XYZ", "E-ROOM", "rooms[].xyz", "array", "m", "CCR · IRP 위치"),
+        ("F-RACK-COL", "E-RACK", "racks[].columns", "array", "m", "랙 기둥 위치 (JB 자리 · 라이저 금지 위치)"),
+        ("F-RACK-RAIL", "E-RACK", "racks[].inner_rail", "array", "m", "랙 안쪽 난간 · 워크웨이 선 (K-TR-16)"),
+        ("F-SITE-BLOCK", "E-SITE", "site.blocked[]", "array", "m", "장비 기초 · 도로 경계석 · UG 전기 띠 (경로 · 트렌치 금지)"),
+        ("F-3D-REV", "E-SITE", "baseline.revision", "string", "-", "배관 3D Rev · SHA-256 (바뀌면 Q1부터 다시, C-IN-04)"),
     ]
     for fid, ent, path, dt, unit, why in proj:
-        mode = "REFERENCE" if ent in ("E-RACK", "E-EQUIPMENT") else "PROJECT"
+        mode = "REFERENCE" if ent in ("E-RACK", "E-EQUIPMENT", "E-SITE") else "PROJECT"
         fields.append({"field_id": fid, "entity_id": ent, "path": path, "data_type": dt, "unit": unit, "required": True,
                        "input_mode": mode, "source_id": "SRC-3D" if mode == "REFERENCE" or fid in ("F-INST-XYZ", "F-ROOM-XYZ") else "SRC-PID",
                        "locator": "<S01에서 채움>", "missing_action": "HOLD", "default_value": None, "approved_by": "",
@@ -203,6 +208,7 @@ def main():
             {"entity_id": "E-EQUIPMENT", "id_key": "tag", "representation": "GEOMETRY", "source_id": "SRC-3D", "locator": "<S01>"},
             {"entity_id": "E-RACK", "id_key": "rack_id", "representation": "GEOMETRY", "source_id": "SRC-3D", "locator": "<S01>"},
             {"entity_id": "E-ROOM", "id_key": "room_id", "representation": "GEOMETRY", "source_id": "SRC-3D", "locator": "<S01>"},
+            {"entity_id": "E-SITE", "id_key": "block_id", "representation": "GEOMETRY", "source_id": "SRC-3D", "locator": "<S01>"},
             {"entity_id": "E-JB", "id_key": "object_id (JB-nnn)", "representation": "GEOMETRY", "source_id": "SRC-KIT-C", "locator": "C-JB"},
             {"entity_id": "E-CABLE", "id_key": "object_id (C/MC/FO-nnn)", "representation": "GEOMETRY", "source_id": "SRC-KIT-C", "locator": "C-CB · C-RT"},
             {"entity_id": "E-ROUTE_SEGMENT", "id_key": "object_id (TR-nnn · UG-nnn/k)", "representation": "GEOMETRY", "source_id": "SRC-KIT-C", "locator": "C-TR · C-UG"},
@@ -249,6 +255,7 @@ def main():
         ("TC-CHANGED-JB60", "CHANGED", "JB 크기 목록을 60/80으로 (K-JB-01)", {"K-JB-01": "60/80"}, False),
         ("TC-CHANGED-MOVE", "CHANGED", "JB 하나를 다른 랙 기둥 자리로 옮김 (사람 결정)", {"jb_move": "<JB 번호 → 자리>"}, False),
         ("TC-CHANGED-PKG", "CHANGED", "패키지 하나의 연결 방식 혼합 → 벤더PLC+통신", {"package_mode": "<패키지 → 벤더PLC+통신>"}, False),
+        ("TC-CHANGED-3D", "CHANGED", "배관 3D 새 Rev (PLOT 변경 반영) → Q1부터 다시, 계장이 따라감 (C-IN-04)", {"baseline": "<새 배관 3D 파일 · Rev>"}, False),
         ("TC-MISSING-RACKEL", "MISSING", "랙 하나의 cable_el 제거 → 그 랙 위 트레이 · 케이블 HOLD", {"remove": "F-RACK-EL <랙 id>"}, False),
         ("TC-MISSING-SYS", "MISSING", "계기 하나의 시스템(DCS/ESD) 제거 → 그 계기 케이블 · JB HOLD", {"remove": "F-INST-SYS <태그>"}, False),
         ("TC-HOLDOUT-01", "HOLDOUT", "독립 실적 (끝난 프로젝트 또는 수기 계산서, 보정에 안 쓴 자료)", {"source": "<실적 자료 · 구역>"}, True),
@@ -292,29 +299,36 @@ def main():
     write_json("STRUCTURED_MODEL_DATA_양식.json", {
         **META, "baseline_sha256": "<SHA-256>", "data_mode": "DELTA", "model_units": "m",
         "coordinate_reference": "CS-3D (02 coordinate_system), 변환 없음",
-        "composition_notes": "원본 HTML 복제 → 모듈 끝에 계장 레이어 블록 추가. records는 계장 객체 ADD만. 다시 만들기: evidence/ 코드 실행.",
+        "composition_notes": "원본 HTML 복제 → 모듈 끝에 계장 레이어 블록 추가. records는 계장 객체 ADD만. draw=false는 그림 생략(물량 포함, draw_note에 사유). 물량 = records 합. 다시 만들기: evidence/ 코드 실행 (Q1~Q10).",
         "records": [
             {"object_id": "JB-001", "entity_id": "E-JB", "operation": "ADD", "scope_ids": ["CI-JB"], "rule_id": "R-JB", "layer": "inst_jb",
-             "geometry": {"point": [0, 1.2, 0], "box_mm": [500, 400, 200], "mount": "RACK_COLUMN_BRACKET", "face": [1, 0, 0]},
+             "draw": True, "geometry": {"center": [0, 1.4, 0], "box_mm": [500, 400, 200], "mount": "GROUND_STAND", "door_dir": [1, 0, 0], "parallel_to_rack": "<랙 id>"},
              "attributes": {"size": "40P", "used": 12, "spare": 28, "system": "DCS", "signal": "아날로그", "kind": "필드", "multi": "MC-001", "tags": ["<태그>"], "slot": "<랙 id 기둥 n>"}},
-            {"object_id": "C-001", "entity_id": "E-CABLE", "operation": "ADD", "scope_ids": ["CI-CB-FIELD"], "rule_id": "R-CB-FIELD", "layer": "-",
+            {"object_id": "C-001", "entity_id": "E-CABLE", "operation": "ADD", "scope_ids": ["CI-CB-FIELD"], "rule_id": "R-CB-FIELD", "layer": "-", "draw": False, "draw_note": "분기 케이블은 그리지 않음 (B D-10)",
              "geometry": {"path": [[0, 1.5, 0], [0, 1.5, 5], [8, 1.2, 5]]},
              "attributes": {"spec": "1P x 1.25SQ OS", "od_mm": 12.5, "length_m": 15, "from": "<태그>", "to": "JB-001", "loc_basis": "확인/추정"}},
-            {"object_id": "MC-001", "entity_id": "E-CABLE", "operation": "ADD", "scope_ids": ["CI-CB-MULTI"], "rule_id": "R-CB-MULTI", "layer": "inst_cable",
+            {"object_id": "MC-001", "entity_id": "E-CABLE", "operation": "ADD", "scope_ids": ["CI-CB-MULTI"], "rule_id": "R-CB-MULTI", "layer": "inst_cable", "draw": True,
              "geometry": {"path": "<3D 꺾임점 목록>", "risers": "<수직 마디 목록>"},
              "attributes": {"spec": "40P x 1.25SQ IS-OS", "od_mm": 50, "length_m": 0, "from": "JB-001", "to": "CCR", "trays": ["TR-001", "UG-001/1"]}},
-            {"object_id": "TR-001", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-TR-LADDER"], "rule_id": "R-TR-LADDER", "layer": "inst_tray",
+            {"object_id": "TR-001", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-TR-LADDER"], "rule_id": "R-TR-LADDER", "layer": "inst_tray", "draw": True,
              "geometry": {"a": [0, 11, 0], "b": [30, 11, 0], "width_m": 0.3, "height_m": 0.15, "tiers": 1, "tier_pitch_m": 0.3, "lane_offset_m": 1.2},
-             "attributes": {"kind": "ladder_on_rack", "class": "신호", "rack": "<랙 id>", "fill": 0.15, "cables": ["MC-001"],
+             "attributes": {"kind": "ladder_on_rack", "class": "신호", "rack": "<랙 id (받침 구조물)>", "fill": 0.15, "cables": ["MC-001"],
                             "cable_section": [["MC-001", 1, 0.035, 0.025, 50]]}},
-            {"object_id": "UG-001/1", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-UG-TRENCH"], "rule_id": "R-UG-TRENCH", "layer": "inst_tray",
+            {"object_id": "UG-001/1", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-UG-TRENCH"], "rule_id": "R-UG-TRENCH", "layer": "inst_tray", "draw": True,
              "geometry": {"a": [30, -0.8, 0], "b": [30, -0.8, 20], "width_m": 0.3, "tiers": 1},
-             "attributes": {"kind": "ug_trench", "run": "UG-001", "fill": 0.1, "cables": ["MC-001"], "cable_section": []}},
-            {"object_id": "FT-001", "entity_id": "E-FITTING", "operation": "ADD", "scope_ids": ["CI-TR-LADDER"], "rule_id": "R-TR-LADDER", "layer": "inst_tray",
+             "attributes": {"kind": "ug_trench", "run": "UG-001", "entry_end": "b → CCR", "draw_width_m": 0.6, "fill": 0.1, "cables": ["MC-001"], "cable_section": []}},
+            {"object_id": "FT-001", "entity_id": "E-FITTING", "operation": "ADD", "scope_ids": ["CI-TR-LADDER"], "rule_id": "R-TR-LADDER", "layer": "inst_tray", "draw": True,
              "geometry": {"type": "ELBOW_90_H", "point": [30, 11, 0], "dirs": [[-1, 0], [0, 1]], "width_m": 0.3, "radius_m": 0.6, "drop_m": 0},
              "attributes": {"joins": ["TR-001", "TR-002"]}},
         ],
     })
+
+    # 물량표 양식 (Q9)
+    with open(OUT / "물량표_양식.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["scope_id", "구분 (사양 · 크기 · 폭 × 단)", "단위", "raw (records 합)", "할증율", "margin_value", "합계", "가닥 · 개수", "그림 생략 포함 수", "rule_id", "근거 (evidence 파일 · 행)"])
+        for sid, name, typ, spec, unit, rid, *_ in DIRECT:
+            w.writerow([sid, f"<{name} - 구분별 한 줄>", unit, "", "K-TR-08" if sid == "CI-TR-LADDER" else "K-UG-05" if sid == "CI-UG-TRENCH" else "0", "", "", "", "", rid, ""])
 
     # checkpoint
     write_json("checkpoint_template.json", {

@@ -1,0 +1,9 @@
+scope_id,구분 (사양 · 크기 · 폭 × 단),단위,raw (records 합),할증율,margin_value,합계,가닥 · 개수,그림 생략 포함 수,rule_id,근거 (evidence 파일 · 행)
+CI-JB,<필드 · Skid 정션박스 - 구분별 한 줄>,EA,,0,,,,,R-JB,
+CI-CB-FIELD,<분기 케이블 (계기 → JB) - 구분별 한 줄>,m,,0,,,,,R-CB-FIELD,
+CI-CB-MULTI,<JB 멀티 케이블 (JB → 룸) - 구분별 한 줄>,m,,0,,,,,R-CB-MULTI,
+CI-CB-PKG,<패키지 직결 멀티 (UCP → 룸) - 구분별 한 줄>,m,,0,,,,,R-CB-PKG,
+CI-CB-IRP,<IRP 멀티 (IRP → 룸) - 구분별 한 줄>,m,,0,,,,,R-CB-IRP,
+CI-CB-COMM,<통신 케이블 (패키지 · IRP → 룸) - 구분별 한 줄>,m,,0,,,,,R-CB-COMM,
+CI-TR-LADDER,<사다리 트레이 (랙 위) - 구분별 한 줄>,m,,K-TR-08,,,,,R-TR-LADDER,
+CI-UG-TRENCH,<UG 케이블 트렌치 - 구분별 한 줄>,m,,K-UG-05,,,,,R-UG-TRENCH,

@@ -168,6 +168,10 @@
         "CI-CB-MULTI"
       ],
       "input_field_ids": [
+        "K-RT-10",
+        "K-RT-11",
+        "K-RT-12",
+        "K-RT-13",
         "K-CB-04",
         "K-CB-05",
         "K-RT-01",
@@ -191,7 +195,7 @@
         },
         {
           "step_id": "S2",
-          "operation": "경로: 1 m 격자 4방향, 랙 칸 비용 1 / 랙 밖 K-RT-02, 3D 장비 상자 통과 불가. 룸(K-GEN-04)에서 최단 경로 (C-RT-01)",
+          "operation": "경로: 3D 위 1 m 격자 4방향, 랙 칸 비용 1 / 랙 밖 K-RT-02, 3D 장비 상자 · 기초 · 건물 통과 불가, 경계석 · 전기 띠 K-RT-12 안 막음. 룸(K-GEN-04)에서 최단 경로 (C-RT-01)",
           "result_key": "route"
         },
         {
@@ -201,7 +205,7 @@
         },
         {
           "step_id": "S4",
-          "operation": "높이: 랙 칸 = 그 랙 cable_el (K-TR-09), 랙 밖 = K-RT-07, 출발 JB EL → 룸 인입 K-RT-09. 오르내림 높이 합산 (C-RT-03)",
+          "operation": "높이: 랙 칸 = 그 랙 cable_el (K-TR-09), 랙 밖 = K-RT-07, 출발 JB 중심 EL → 룸 인입 K-RT-09. 오르내림 높이 합산, 라이저는 랙 밖 · 금지 위치(K-RT-13) 피함, 메인 트레이 아래로 빠짐 (C-RT-03)",
           "result_key": "path_3d"
         },
         {
@@ -234,7 +238,7 @@
         },
         {
           "source_id": "SRC-KIT-A",
-          "locator": "K-CB-04, K-CB-05, K-RT-01, K-RT-02, K-RT-04, K-RT-05, K-RT-06, K-RT-07, K-RT-09, K-TR-09, K-GEN-01, K-GEN-02, K-GEN-04"
+          "locator": "K-RT-10, K-RT-11, K-RT-12, K-RT-13, K-CB-04, K-CB-05, K-RT-01, K-RT-02, K-RT-04, K-RT-05, K-RT-06, K-RT-07, K-RT-09, K-TR-09, K-GEN-01, K-GEN-02, K-GEN-04"
         }
       ],
       "status": "DRAFT",
@@ -436,6 +440,7 @@
         "CI-TR-LADDER"
       ],
       "input_field_ids": [
+        "K-TR-17",
         "K-TR-01",
         "K-TR-02",
         "K-TR-03",
@@ -453,8 +458,13 @@
       "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
       "steps": [
         {
+          "step_id": "S0",
+          "operation": "받침 구조물(랙 · 오버브리지 · 서브 랙)이 3D에 있는 칸에만 사다리 트레이. 받침 없으면 트레이 없음 - 물량 · 그림 모두 (K-TR-17, C-TR-00)",
+          "result_key": "supported_cells"
+        },
+        {
           "step_id": "S1",
-          "operation": "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 랙 칸 구간만 (C-TR-01)",
+          "operation": "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 받침 있는 랙 칸 구간만 (C-TR-01)",
           "result_key": "segments"
         },
         {
@@ -492,7 +502,7 @@
         },
         {
           "source_id": "SRC-KIT-A",
-          "locator": "K-TR-01, K-TR-02, K-TR-03, K-TR-04, K-TR-05, K-TR-06, K-TR-07, K-TR-08, K-CB-12, K-CB-13, K-CB-14, K-CB-15, K-RT-05"
+          "locator": "K-TR-17, K-TR-01, K-TR-02, K-TR-03, K-TR-04, K-TR-05, K-TR-06, K-TR-07, K-TR-08, K-CB-12, K-CB-13, K-CB-14, K-CB-15, K-RT-05"
         }
       ],
       "status": "DRAFT",
@@ -507,6 +517,7 @@
         "CI-UG-TRENCH"
       ],
       "input_field_ids": [
+        "K-RT-12",
         "K-UG-01",
         "K-UG-02",
         "K-UG-03",
@@ -520,7 +531,7 @@
       "steps": [
         {
           "step_id": "S1",
-          "operation": "R-TR-LADDER S1의 구간 중 랙 칸이 아닌 간선 구간 (K-RT-03)",
+          "operation": "R-TR-LADDER S1의 구간 중 받침 있는 랙 칸이 아닌 간선 구간 (K-RT-03). 중심선 · 끝점은 기초 · 경계석 · 전기 띠 밖 (K-RT-12, C-UG-00)",
           "result_key": "segments"
         },
         {
@@ -558,7 +569,7 @@
         },
         {
           "source_id": "SRC-KIT-A",
-          "locator": "K-UG-01, K-UG-02, K-UG-03, K-UG-04, K-UG-05, K-RT-03, K-RT-07, K-RT-05"
+          "locator": "K-RT-12, K-UG-01, K-UG-02, K-UG-03, K-UG-04, K-UG-05, K-RT-03, K-RT-07, K-RT-05"
         }
       ],
       "status": "DRAFT",

@@ -56,6 +56,13 @@
       "locator": "<S01>"
     },
     {
+      "entity_id": "E-SITE",
+      "id_key": "block_id",
+      "representation": "GEOMETRY",
+      "source_id": "SRC-3D",
+      "locator": "<S01>"
+    },
+    {
       "entity_id": "E-JB",
       "id_key": "object_id (JB-nnn)",
       "representation": "GEOMETRY",
@@ -156,9 +163,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-GEN-05",
       "missing_action": "HOLD",
-      "default_value": "항상",
+      "default_value": "배관 > 전기 > 계장",
       "approved_by": "",
-      "default_application": "계장이 비키는 공종 - 다른 공종(배관 · 전기 · 구조) 객체와 겹치면 계장 트레이 · JB가 옮김. 다른 공종 객체는 읽기만 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "공간이 없을 때 양보 순서 (계장이 비킴) - 다른 공종(배관 · 전기 · 구조) 객체와 겹치면 계장 트레이 · JB가 옮김. 다른 공종 객체는 읽기만 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-IO-01",
@@ -516,9 +523,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-JB-13",
       "missing_action": "HOLD",
-      "default_value": "1.0",
+      "default_value": "0.05",
       "approved_by": "",
-      "default_application": "랙 기둥에서 바깥 거리 - JB 중심 = 랙 기둥 중심에서 랙 바깥쪽으로 이 거리 (랙 칸 안 금지) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "JB 스탠드 - 랙 기둥 면에서 이격 - 랙 자리 JB는 지면 자립 스탠드를 랙 기둥 바깥 면에서 이만큼 띄워 세움 (랙 칸 안 금지) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-JB-14",
@@ -561,9 +568,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-JB-16",
       "missing_action": "HOLD",
-      "default_value": "1.2",
+      "default_value": "1.4",
       "approved_by": "",
-      "default_application": "JB 하단 EL - JB 상자 아래면 높이 (지면 기준) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "JB 중심 EL - JB 상자 중심 높이 (지면 기준). 분기 케이블 길이의 JB 쪽 높이 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-JB-17",
@@ -986,6 +993,36 @@
       "default_application": "경사 금지 - 한 마디에서 높이와 수평이 같이 바뀌면 낮은 쪽 높이로 수평 → 수직 라이저로 나눔 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
+      "field_id": "K-RT-12",
+      "entity_id": "E-PARAM",
+      "path": "params.K-RT-12",
+      "data_type": "string",
+      "unit": "m",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-RT-12",
+      "missing_action": "HOLD",
+      "default_value": "0.6 / 0.45",
+      "approved_by": "",
+      "default_application": "트렌치 이격 (도로 경계석 / UG 전기 띠) - 트렌치 중심선 = 경계석 · 전기 띠에서 이 값 + 트렌치 폭/2 이상 떨어짐. 트렌치 끝점도 기초 · 경계석 · 전기 띠 밖 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-RT-13",
+      "entity_id": "E-PARAM",
+      "path": "params.K-RT-13",
+      "data_type": "string",
+      "unit": "m",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-RT-13",
+      "missing_action": "HOLD",
+      "default_value": "0.35",
+      "approved_by": "",
+      "default_application": "수직 라이저 금지 거리 (랙 기둥) - 케이블 라이저 · 수직 마디는 랙 기둥 ± 이 값, 사다리 케이지 · 랜딩, 기초, 다른 랙 교차부 아래에 두지 않음 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
       "field_id": "K-TR-01",
       "entity_id": "E-PARAM",
       "path": "params.K-TR-01",
@@ -1176,9 +1213,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-TR-13",
       "missing_action": "HOLD",
-      "default_value": "0.3 / 2",
+      "default_value": "0.4 / 1.2",
       "approved_by": "",
-      "default_application": "위로 비킬 때 한 칸 · 최대 - 옆으로 못 비키면 0.3 m씩 최대 2단 위로. 그래도 겹치면 HOLD (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "막힐 때 위로 비키기 (트레이 전체 단) 한 칸 · 최대 - 옆으로 못 비키면 그 랙 위 계장 트레이 전체 단을 한 칸씩 올림 (막힌 구간만 올리지 않음 - ㄷ자 금지 L28). 최대를 넘으면 HOLD (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-TR-14",
@@ -1209,6 +1246,36 @@
       "default_value": "600",
       "approved_by": "",
       "default_application": "엘보 반경 - 수평 꺾임 피팅 반경 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-TR-16",
+      "entity_id": "E-PARAM",
+      "path": "params.K-TR-16",
+      "data_type": "string",
+      "unit": "-",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-TR-16",
+      "missing_action": "HOLD",
+      "default_value": "랙 안쪽 난간 안",
+      "approved_by": "",
+      "default_application": "계장 차선 허용 범위 - 트레이 바깥 면이 랙 안쪽 난간(워크웨이 · 핸드레일) 안에 있어야 함. 숫자는 프로젝트 3D에서 읽음 (공통 규칙에 숫자 안 씀) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-TR-17",
+      "entity_id": "E-PARAM",
+      "path": "params.K-TR-17",
+      "data_type": "string",
+      "unit": "-",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-TR-17",
+      "missing_action": "HOLD",
+      "default_value": "받침 구조물 위만",
+      "approved_by": "",
+      "default_application": "트레이가 있을 수 있는 곳 - 랙 · 오버브리지 · 서브 랙처럼 트레이를 받치는 구조물이 3D에 있는 곳에만 사다리 트레이. 받침이 없으면 트레이를 만들지 않음 (그림 · 물량 모두) → 간선은 트렌치 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-UG-01",
@@ -1326,9 +1393,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-3D-03",
       "missing_action": "HOLD",
-      "default_value": "#38bdf8 / #3b82f6",
+      "default_value": "#8b5cf6 / #c4b5fd",
       "approved_by": "",
-      "default_application": "색 - 사다리 (랙 위 / AG) - 불투명 단색 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "색 - 사다리 트레이 (신호 / 통신) - 불투명 단색 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-3D-04",
@@ -1341,7 +1408,7 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-3D-04",
       "missing_action": "HOLD",
-      "default_value": "트레이 색 계열 (신호 #38bdf8 계열 · 통신 #f472b6)",
+      "default_value": "신호 #a78bfa · 통신 #ddd6fe (트레이와 같은 보라 계열 밝은색)",
       "approved_by": "",
       "default_application": "색 - 케이블 - 같은 트레이의 케이블은 트레이와 같은 계열 색 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
@@ -1371,9 +1438,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-3D-06",
       "missing_action": "HOLD",
-      "default_value": "#f59e0b",
+      "default_value": "#8b5cf6",
       "approved_by": "",
-      "default_application": "색 - JB - 주황 상자 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "색 - JB - JB 상자 · 스탠드 (트레이와 같은 바이올렛) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-3D-07",
@@ -1404,6 +1471,51 @@
       "default_value": "preserveDrawingBuffer: true",
       "approved_by": "",
       "default_application": "렌더러 옵션 - 화면 캡처가 되게 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-3D-09",
+      "entity_id": "E-PARAM",
+      "path": "params.K-3D-09",
+      "data_type": "string",
+      "unit": "m",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-3D-09",
+      "missing_action": "HOLD",
+      "default_value": "0.6",
+      "approved_by": "",
+      "default_application": "트렌치 그림 최소 폭 - 그림 폭 = max(계산 폭, 이 값). 물량은 계산 폭 그대로 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-3D-10",
+      "entity_id": "E-PARAM",
+      "path": "params.K-3D-10",
+      "data_type": "string",
+      "unit": "-",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-3D-10",
+      "missing_action": "HOLD",
+      "default_value": "단마다",
+      "approved_by": "",
+      "default_application": "트레이 커버 - 모든 사다리 트레이 단에 얇은 커버 (단면 보기에서는 잘림) (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-3D-11",
+      "entity_id": "E-PARAM",
+      "path": "params.K-3D-11",
+      "data_type": "string",
+      "unit": "-",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-3D-11",
+      "missing_action": "HOLD",
+      "default_value": "트렌치 10 m 이상 중 폭 큰 순 4개 · 트레이 남북동서 방향별 폭 × 단 큰 것 1개씩",
+      "approved_by": "",
+      "default_application": "콜아웃 (이름표) - 바이올렛 영문 이름표. 나머지는 클릭 팝업으로 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "F-INST-TAG",
@@ -1584,6 +1696,66 @@
       "default_value": null,
       "approved_by": "",
       "default_application": "CCR · IRP 위치"
+    },
+    {
+      "field_id": "F-RACK-COL",
+      "entity_id": "E-RACK",
+      "path": "racks[].columns",
+      "data_type": "array",
+      "unit": "m",
+      "required": true,
+      "input_mode": "REFERENCE",
+      "source_id": "SRC-3D",
+      "locator": "<S01에서 채움>",
+      "missing_action": "HOLD",
+      "default_value": null,
+      "approved_by": "",
+      "default_application": "랙 기둥 위치 (JB 자리 · 라이저 금지 위치)"
+    },
+    {
+      "field_id": "F-RACK-RAIL",
+      "entity_id": "E-RACK",
+      "path": "racks[].inner_rail",
+      "data_type": "array",
+      "unit": "m",
+      "required": true,
+      "input_mode": "REFERENCE",
+      "source_id": "SRC-3D",
+      "locator": "<S01에서 채움>",
+      "missing_action": "HOLD",
+      "default_value": null,
+      "approved_by": "",
+      "default_application": "랙 안쪽 난간 · 워크웨이 선 (K-TR-16)"
+    },
+    {
+      "field_id": "F-SITE-BLOCK",
+      "entity_id": "E-SITE",
+      "path": "site.blocked[]",
+      "data_type": "array",
+      "unit": "m",
+      "required": true,
+      "input_mode": "REFERENCE",
+      "source_id": "SRC-3D",
+      "locator": "<S01에서 채움>",
+      "missing_action": "HOLD",
+      "default_value": null,
+      "approved_by": "",
+      "default_application": "장비 기초 · 도로 경계석 · UG 전기 띠 (경로 · 트렌치 금지)"
+    },
+    {
+      "field_id": "F-3D-REV",
+      "entity_id": "E-SITE",
+      "path": "baseline.revision",
+      "data_type": "string",
+      "unit": "-",
+      "required": true,
+      "input_mode": "REFERENCE",
+      "source_id": "SRC-3D",
+      "locator": "<S01에서 채움>",
+      "missing_action": "HOLD",
+      "default_value": null,
+      "approved_by": "",
+      "default_application": "배관 3D Rev · SHA-256 (바뀌면 Q1부터 다시, C-IN-04)"
     }
   ],
   "interfaces": [
