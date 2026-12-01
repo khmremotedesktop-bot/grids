@@ -74,7 +74,29 @@ def safe_name(name: str) -> str:
     return name[:80]
 
 
-TRASH = "_휴지통"                                      # deleted projects go here (restorable)
+TRASH = "_휴지통"                                      # deleted projects go here (restorable) - v13.19: only when the Windows Recycle Bin is not available
+KEEP_BACKUPS = 5                                        # v13.19: _이전버전 keeps the newest 5
+
+
+def to_recycle_bin(path) -> bool:
+    """v13.19: send a file / folder to the Windows Recycle Bin (restorable from there by the person). False = not possible here."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                        ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL), ("hNameMappings", ctypes.c_void_p),
+                        ("lpszProgressTitle", wintypes.LPCWSTR)]
+        FO_DELETE, FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOERRORUI, FOF_WANTNUKEWARNING = 3, 0x4, 0x10, 0x40, 0x400, 0x4000
+        op = SHFILEOPSTRUCTW(None, FO_DELETE, str(Path(path).resolve()) + "\0", None,
+                             FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING, False, None, None)
+        rc = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        return rc == 0 and not op.fAnyOperationsAborted and not Path(path).exists()
+    except Exception:                                      # noqa: BLE001
+        return False
 
 
 def update_from_zip(data: bytes) -> dict:
@@ -105,6 +127,10 @@ def update_from_zip(data: bytes) -> dict:
         raise ValueError("zip 안에 프로그램 파일이 없습니다")
     bk = APP_ROOT / "_이전버전" / time.strftime("%Y%m%d_%H%M%S")
     bk.mkdir(parents=True, exist_ok=True)
+    olds = sorted([x for x in bk.parent.iterdir() if x.is_dir() and x != bk])
+    for x in olds[:max(0, len(olds) - (KEEP_BACKUPS - 1))]:   # v13.19: newest 5 (this one included) stay
+        if not to_recycle_bin(x):
+            shutil.rmtree(x, ignore_errors=True)
     for d in ("pid_io", "protocols", "tests"):
         if (APP_ROOT / d).exists():
             shutil.copytree(APP_ROOT / d, bk / d, ignore=shutil.ignore_patterns("__pycache__"))
@@ -2659,9 +2685,22 @@ class H(BaseHTTPRequestHandler):
                     d = pdir(b["delete"])
                     if not (d / "project.json").exists():
                         raise ValueError("프로젝트가 없습니다")
+                    if to_recycle_bin(d):                  # v13.19: Windows 휴지통 (되살리기 = 휴지통에서 '복원' → 원래 자리로)
+                        return self._send(200, {"ok": True, "where": "windows"})
                     (HOME / TRASH).mkdir(exist_ok=True)
                     shutil.move(str(d), str(HOME / TRASH / f"{d.name}_{time.strftime('%Y%m%d_%H%M%S')}"))
-                    return self._send(200, {"ok": True})
+                    return self._send(200, {"ok": True, "where": "app"})
+                if b.get("trash_empty"):                     # v13.19: 앱 _휴지통 -> Windows 휴지통 (공간 확보, 거기서 되살릴 수 있음)
+                    tr = HOME / TRASH
+                    moved, left = 0, 0
+                    for x in (sorted(tr.iterdir()) if tr.exists() else []):
+                        if to_recycle_bin(x):
+                            moved += 1
+                        else:
+                            left += 1
+                    if left and os.name != "nt":
+                        raise ValueError("이 PC에서는 Windows 휴지통을 쓸 수 없습니다 - 탐색기에서 _휴지통 폴더 안을 지우세요")
+                    return self._send(200, {"ok": True, "moved": moved, "left": left})
                 if b.get("restore"):
                     src = (HOME / TRASH / Path(b["restore"]).name)
                     name = re.sub(r"_\d{8}_\d{6}$", "", src.name)
