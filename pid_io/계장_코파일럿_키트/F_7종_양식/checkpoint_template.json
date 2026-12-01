@@ -36,17 +36,17 @@
     {
       "source_id": "SRC-KIT-A",
       "filename": "A_팀기준값.csv",
-      "revision": "TEAM-R02"
+      "revision": "TEAM-R03"
     },
     {
       "source_id": "SRC-KIT-B",
       "filename": "B_계장_3D_그리기_방법.md",
-      "revision": "TEAM-R02"
+      "revision": "TEAM-R03"
     },
     {
       "source_id": "SRC-KIT-C",
       "filename": "C_계장_물량_기준.md",
-      "revision": "TEAM-R02"
+      "revision": "TEAM-R03"
     },
     {
       "source_id": "SRC-CAT",
@@ -60,6 +60,6 @@
   "next_step": "S00",
   "updated_at": "",
   "_kit": {
-    "kit_rev": "TEAM-R02"
+    "kit_rev": "TEAM-R03"
   }
 }

@@ -63,7 +63,7 @@
     {
       "source_id": "SRC-KIT-A",
       "filename": "A_팀기준값.csv",
-      "revision": "TEAM-R02",
+      "revision": "TEAM-R03",
       "authority": "REFERENCE",
       "checksum": null,
       "note": "계장팀 기준값. 공종 책임자 승인 후 APPROVED_ENGINEERING"
@@ -71,7 +71,7 @@
     {
       "source_id": "SRC-KIT-B",
       "filename": "B_계장_3D_그리기_방법.md",
-      "revision": "TEAM-R02",
+      "revision": "TEAM-R03",
       "authority": "REFERENCE",
       "checksum": null,
       "note": "그리기 규칙 D-xx"
@@ -79,7 +79,7 @@
     {
       "source_id": "SRC-KIT-C",
       "filename": "C_계장_물량_기준.md",
-      "revision": "TEAM-R02",
+      "revision": "TEAM-R03",
       "authority": "REFERENCE",
       "checksum": null,
       "note": "물량 규칙 C-xx"
@@ -176,7 +176,7 @@
   "correction_policy": "원도 표시값 / AI 판독값 / 엔지니어 수정값을 evidence/CORRECTIONS.csv에 분리 기록",
   "margin_policy": "피팅 · 여유 할증(K-TR-08 · K-UG-05)은 05 margin_value로 raw와 분리",
   "_kit": {
-    "kit_rev": "TEAM-R02",
+    "kit_rev": "TEAM-R03",
     "note": "계장팀 키트 양식. <...> 칸과 빈칸을 프로젝트 값으로 채움. 승인 칸은 사람만."
   }
 }

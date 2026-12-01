@@ -1215,7 +1215,7 @@
       "missing_action": "HOLD",
       "default_value": "0.4 / 1.2",
       "approved_by": "",
-      "default_application": "막힐 때 위로 비키기 (트레이 전체 단) 한 칸 · 최대 - 옆으로 못 비키면 그 랙 위 계장 트레이 전체 단을 한 칸씩 올림 (막힌 구간만 올리지 않음 - ㄷ자 금지 L28). 최대를 넘으면 HOLD (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "막힐 때 위로 비키기 (트레이 전체 단) 한 칸 · 최대 - 비키는 순서: 차선 안 옆 → 랙 남북 · 좌우 빈 곳 → 다른 부서 트레이 쪽 위로 단 쌓기(그 랙 위 계장 트레이 전체를 한 칸씩, 막힌 구간만 올리지 않음 - L28) → 최대를 넘으면 HOLD (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-TR-14",
@@ -1276,6 +1276,21 @@
       "default_value": "받침 구조물 위만",
       "approved_by": "",
       "default_application": "트레이가 있을 수 있는 곳 - 랙 · 오버브리지 · 서브 랙처럼 트레이를 받치는 구조물이 3D에 있는 곳에만 사다리 트레이. 받침이 없으면 트레이를 만들지 않음 (그림 · 물량 모두) → 간선은 트렌치 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+    },
+    {
+      "field_id": "K-TR-18",
+      "entity_id": "E-PARAM",
+      "path": "params.K-TR-18",
+      "data_type": "string",
+      "unit": "mm",
+      "required": true,
+      "input_mode": "APPROVED_DEFAULT",
+      "source_id": "SRC-KIT-A",
+      "locator": "A_팀기준값.csv K-TR-18",
+      "missing_action": "HOLD",
+      "default_value": "300 × 150 · JB당 1단",
+      "approved_by": "",
+      "default_application": "드롭 트레이 (랙 → JB) - 랙 위 트레이에서 JB로 떨어지는 수직 트레이. 메인 트레이 아래에서 빠져 랙 바깥에서 내려옴. 물량은 CI-TR-LADDER의 '드롭(수직)' 줄 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "K-UG-01",
@@ -1513,9 +1528,9 @@
       "source_id": "SRC-KIT-A",
       "locator": "A_팀기준값.csv K-3D-11",
       "missing_action": "HOLD",
-      "default_value": "트렌치 10 m 이상 중 폭 큰 순 4개 · 트레이 남북동서 방향별 폭 × 단 큰 것 1개씩",
+      "default_value": "트렌치 큰 것 3~4개 · 트레이 N-S 1개 · E-W 1개 (폭 × 단 기준)",
       "approved_by": "",
-      "default_application": "콜아웃 (이름표) - 바이올렛 영문 이름표. 나머지는 클릭 팝업으로 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
+      "default_application": "콜아웃 (이름표) - 바이올렛 영문 이름표 - 트레이 \"Instrument Tray\" · 트렌치 \"Instrument Trench\". 나머지는 클릭 팝업으로 (프로젝트에서 바꾸면 input_mode PROJECT + 근거)"
     },
     {
       "field_id": "F-INST-TAG",

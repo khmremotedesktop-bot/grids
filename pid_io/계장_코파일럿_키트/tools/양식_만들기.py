@@ -15,7 +15,7 @@ KIT = Path(__file__).resolve().parent.parent
 OUT = KIT / "F_7종_양식"
 SCHEMA = "AI3D-HANDOFF-1.1"
 PROFILE = "T1-CI"
-KIT_REV = "TEAM-R02"
+KIT_REV = "TEAM-R03"
 META = {"schema_version": SCHEMA, "profile_id": PROFILE, "scope_rev": "scopeRev01", "rule_rev": "ruleRev01", "model_rev": "R01"}
 
 # ------------------------------------------------------------------ 기준값
@@ -46,8 +46,8 @@ DIRECT = [
      "MCC 신호의 IRP → 룸 구간 (K-IO-11)", "MCC ↔ IRP 배선 (전기 범위)", "inst_cable"),
     ("CI-CB-COMM", "통신 케이블 (패키지 · IRP → 룸)", "CABLE", "K-CB-08", "m", "R-CB-COMM",
      "패키지 PLC 통신 포트마다 1가닥 (K-IO-09)", "룸 안 네트워크 · 스위치 패치", "inst_cable"),
-    ("CI-TR-LADDER", "사다리 트레이 (랙 위)", "CABLE_TRAY", "폭 K-TR-01 × 높이 K-TR-02, 구분 신호/통신/IS", "m", "R-TR-LADDER",
-     "간선 케이블이 지나가는 랙(오버브리지 · 서브 랙 포함) 위 구간, 적층은 길이 × 단",
+    ("CI-TR-LADDER", "사다리 트레이 (랙 위 + 드롭)", "CABLE_TRAY", "폭 K-TR-01 × 높이 K-TR-02, 구분 신호/통신/IS, 드롭 K-TR-18", "m", "R-TR-LADDER",
+     "간선 케이블이 지나가는 랙(오버브리지 · 서브 랙 포함) 위 구간 (적층은 길이 × 단) + 랙 → JB 드롭 트레이(수직)",
      "분기 케이블용 Perforated · 랙 밖 AG 사다리 · 서포트 · 전기 트레이", "inst_tray"),
     ("CI-UG-TRENCH", "UG 케이블 트렌치", "TRENCH", "폭 K-UG-01, 유효 높이 K-UG-02", "m", "R-UG-TRENCH",
      "랙 밖 간선 구간 (K-RT-03)", "도로 횡단 덕트 · 토목 굴착 · 되메우기(토목) · 전기 트렌치", "inst_tray"),
@@ -116,12 +116,13 @@ RULES = {
         ("S1", "패키지 통신 포트마다 1가닥 (K-IO-09), 사양 K-CB-08 (C-CB-06)", "comm_cables"),
         ("S2", "경로 · 길이 = R-CB-MULTI S2~S5", "length"),
         ("S3", "출력 = 사양별 m 합", "CI-CB-COMM")]),
-    "R-TR-LADDER": ("사다리 트레이 (랙 위)", ["K-TR-17", "K-TR-01", "K-TR-02", "K-TR-03", "K-TR-04", "K-TR-05", "K-TR-06", "K-TR-07", "K-TR-08", "K-CB-12", "K-CB-13", "K-CB-14", "K-CB-15", "K-RT-05"], [
+    "R-TR-LADDER": ("사다리 트레이 (랙 위 + 드롭)", ["K-TR-17", "K-TR-18", "K-TR-01", "K-TR-02", "K-TR-03", "K-TR-04", "K-TR-05", "K-TR-06", "K-TR-07", "K-TR-08", "K-CB-12", "K-CB-13", "K-CB-14", "K-CB-15", "K-RT-05"], [
         ("S0", "받침 구조물(랙 · 오버브리지 · 서브 랙)이 3D에 있는 칸에만 사다리 트레이. 받침 없으면 트레이 없음 - 물량 · 그림 모두 (K-TR-17, C-TR-00)", "supported_cells"),
         ("S1", "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 받침 있는 랙 칸 구간만 (C-TR-01)", "segments"),
         ("S2", "구분: 신호 / 통신(K-TR-06) / IS(K-TR-07) (C-TR-02)", "classes"),
         ("S3", "A = Σ π/4 × OD² (OD = K-CB-12~15). 폭 = K-TR-01 중 A ≤ 폭 × K-TR-02 × K-TR-03 최소. 900으로 넘치면 n = ceil(A / (900 × K-TR-02 × K-TR-03)) 단 (C-TR-03)", "width_tiers"),
-        ("S4", "raw = Σ 구간 길이 × 단 (구분 · 폭별), margin = raw × K-TR-08 (따로 적음) (C-TR-05)", "CI-TR-LADDER")]),
+        ("S4", "드롭 트레이: 랙 경로 JB마다 K-TR-18 한 단, 길이 = JB 윗면 ~ 메인 트레이 바닥(수직) + 랙 밖 수평 (C-TR-07)", "drops"),
+        ("S5", "raw = Σ 구간 길이 × 단 (구분 · 폭별) + 드롭(수직) 따로 한 줄, margin = raw × K-TR-08 (따로 적음) (C-TR-05)", "CI-TR-LADDER")]),
     "R-UG-TRENCH": ("UG 케이블 트렌치", ["K-RT-12", "K-UG-01", "K-UG-02", "K-UG-03", "K-UG-04", "K-UG-05", "K-RT-03", "K-RT-07", "K-RT-05"], [
         ("S1", "R-TR-LADDER S1의 구간 중 받침 있는 랙 칸이 아닌 간선 구간 (K-RT-03). 중심선 · 끝점은 기초 · 경계석 · 전기 띠 밖 (K-RT-12, C-UG-00)", "segments"),
         ("S2", "폭 = K-UG-01 중 A ≤ 폭 × K-UG-02 × K-UG-03 최소, 1200 넘치면 브래킷 단 추가 (C-UG-01)", "width"),
@@ -314,6 +315,9 @@ def main():
              "geometry": {"a": [0, 11, 0], "b": [30, 11, 0], "width_m": 0.3, "height_m": 0.15, "tiers": 1, "tier_pitch_m": 0.3, "lane_offset_m": 1.2},
              "attributes": {"kind": "ladder_on_rack", "class": "신호", "rack": "<랙 id (받침 구조물)>", "fill": 0.15, "cables": ["MC-001"],
                             "cable_section": [["MC-001", 1, 0.035, 0.025, 50]]}},
+            {"object_id": "DR-JB-001", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-TR-LADDER"], "rule_id": "R-TR-LADDER", "layer": "inst_tray", "draw": True,
+             "geometry": {"a": [1.5, 1.6, 0], "b": [1.5, 11, 0], "width_m": 0.3, "height_m": 0.15, "tiers": 1},
+             "attributes": {"kind": "drop", "jb": "JB-001", "cables": ["MC-001"]}},
             {"object_id": "UG-001/1", "entity_id": "E-ROUTE_SEGMENT", "operation": "ADD", "scope_ids": ["CI-UG-TRENCH"], "rule_id": "R-UG-TRENCH", "layer": "inst_tray", "draw": True,
              "geometry": {"a": [30, -0.8, 0], "b": [30, -0.8, 20], "width_m": 0.3, "tiers": 1},
              "attributes": {"kind": "ug_trench", "run": "UG-001", "entry_end": "b → CCR", "draw_width_m": 0.6, "fill": 0.1, "cables": ["MC-001"], "cable_section": []}},

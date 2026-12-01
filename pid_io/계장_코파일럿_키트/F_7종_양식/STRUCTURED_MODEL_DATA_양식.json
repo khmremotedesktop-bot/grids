@@ -165,6 +165,39 @@
       }
     },
     {
+      "object_id": "DR-JB-001",
+      "entity_id": "E-ROUTE_SEGMENT",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-TR-LADDER"
+      ],
+      "rule_id": "R-TR-LADDER",
+      "layer": "inst_tray",
+      "draw": true,
+      "geometry": {
+        "a": [
+          1.5,
+          1.6,
+          0
+        ],
+        "b": [
+          1.5,
+          11,
+          0
+        ],
+        "width_m": 0.3,
+        "height_m": 0.15,
+        "tiers": 1
+      },
+      "attributes": {
+        "kind": "drop",
+        "jb": "JB-001",
+        "cables": [
+          "MC-001"
+        ]
+      }
+    },
+    {
       "object_id": "UG-001/1",
       "entity_id": "E-ROUTE_SEGMENT",
       "operation": "ADD",

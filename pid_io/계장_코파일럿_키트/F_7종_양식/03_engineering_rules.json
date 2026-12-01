@@ -434,13 +434,14 @@
     },
     {
       "rule_id": "R-TR-LADDER",
-      "title": "사다리 트레이 (랙 위)",
+      "title": "사다리 트레이 (랙 위 + 드롭)",
       "rule_kind": "QUANTITY",
       "scope_ids": [
         "CI-TR-LADDER"
       ],
       "input_field_ids": [
         "K-TR-17",
+        "K-TR-18",
         "K-TR-01",
         "K-TR-02",
         "K-TR-03",
@@ -479,7 +480,12 @@
         },
         {
           "step_id": "S4",
-          "operation": "raw = Σ 구간 길이 × 단 (구분 · 폭별), margin = raw × K-TR-08 (따로 적음) (C-TR-05)",
+          "operation": "드롭 트레이: 랙 경로 JB마다 K-TR-18 한 단, 길이 = JB 윗면 ~ 메인 트레이 바닥(수직) + 랙 밖 수평 (C-TR-07)",
+          "result_key": "drops"
+        },
+        {
+          "step_id": "S5",
+          "operation": "raw = Σ 구간 길이 × 단 (구분 · 폭별) + 드롭(수직) 따로 한 줄, margin = raw × K-TR-08 (따로 적음) (C-TR-05)",
           "result_key": "CI-TR-LADDER"
         }
       ],
@@ -502,7 +508,7 @@
         },
         {
           "source_id": "SRC-KIT-A",
-          "locator": "K-TR-17, K-TR-01, K-TR-02, K-TR-03, K-TR-04, K-TR-05, K-TR-06, K-TR-07, K-TR-08, K-CB-12, K-CB-13, K-CB-14, K-CB-15, K-RT-05"
+          "locator": "K-TR-17, K-TR-18, K-TR-01, K-TR-02, K-TR-03, K-TR-04, K-TR-05, K-TR-06, K-TR-07, K-TR-08, K-CB-12, K-CB-13, K-CB-14, K-CB-15, K-RT-05"
         }
       ],
       "status": "DRAFT",
