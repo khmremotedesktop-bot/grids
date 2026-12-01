@@ -1,0 +1,232 @@
+{
+  "schema_version": "AI3D-HANDOFF-1.1",
+  "profile_id": "T1-CI",
+  "scope_rev": "scopeRev01",
+  "rule_rev": "ruleRev01",
+  "model_rev": "R01",
+  "baseline_sha256": "<SHA-256>",
+  "data_mode": "DELTA",
+  "model_units": "m",
+  "coordinate_reference": "CS-3D (02 coordinate_system), 변환 없음",
+  "composition_notes": "원본 HTML 복제 → 모듈 끝에 계장 레이어 블록 추가. records는 계장 객체 ADD만. 다시 만들기: evidence/ 코드 실행.",
+  "records": [
+    {
+      "object_id": "JB-001",
+      "entity_id": "E-JB",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-JB"
+      ],
+      "rule_id": "R-JB",
+      "layer": "inst_jb",
+      "geometry": {
+        "point": [
+          0,
+          1.2,
+          0
+        ],
+        "box_mm": [
+          500,
+          400,
+          200
+        ],
+        "mount": "RACK_COLUMN_BRACKET",
+        "face": [
+          1,
+          0,
+          0
+        ]
+      },
+      "attributes": {
+        "size": "40P",
+        "used": 12,
+        "spare": 28,
+        "system": "DCS",
+        "signal": "아날로그",
+        "kind": "필드",
+        "multi": "MC-001",
+        "tags": [
+          "<태그>"
+        ],
+        "slot": "<랙 id 기둥 n>"
+      }
+    },
+    {
+      "object_id": "C-001",
+      "entity_id": "E-CABLE",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-CB-FIELD"
+      ],
+      "rule_id": "R-CB-FIELD",
+      "layer": "-",
+      "geometry": {
+        "path": [
+          [
+            0,
+            1.5,
+            0
+          ],
+          [
+            0,
+            1.5,
+            5
+          ],
+          [
+            8,
+            1.2,
+            5
+          ]
+        ]
+      },
+      "attributes": {
+        "spec": "1P x 1.25SQ OS",
+        "od_mm": 12.5,
+        "length_m": 15,
+        "from": "<태그>",
+        "to": "JB-001",
+        "loc_basis": "확인/추정"
+      }
+    },
+    {
+      "object_id": "MC-001",
+      "entity_id": "E-CABLE",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-CB-MULTI"
+      ],
+      "rule_id": "R-CB-MULTI",
+      "layer": "inst_cable",
+      "geometry": {
+        "path": "<3D 꺾임점 목록>",
+        "risers": "<수직 마디 목록>"
+      },
+      "attributes": {
+        "spec": "40P x 1.25SQ IS-OS",
+        "od_mm": 50,
+        "length_m": 0,
+        "from": "JB-001",
+        "to": "CCR",
+        "trays": [
+          "TR-001",
+          "UG-001/1"
+        ]
+      }
+    },
+    {
+      "object_id": "TR-001",
+      "entity_id": "E-ROUTE_SEGMENT",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-TR-LADDER"
+      ],
+      "rule_id": "R-TR-LADDER",
+      "layer": "inst_tray",
+      "geometry": {
+        "a": [
+          0,
+          11,
+          0
+        ],
+        "b": [
+          30,
+          11,
+          0
+        ],
+        "width_m": 0.3,
+        "height_m": 0.15,
+        "tiers": 1,
+        "tier_pitch_m": 0.3,
+        "lane_offset_m": 1.2
+      },
+      "attributes": {
+        "kind": "ladder_on_rack",
+        "class": "신호",
+        "rack": "<랙 id>",
+        "fill": 0.15,
+        "cables": [
+          "MC-001"
+        ],
+        "cable_section": [
+          [
+            "MC-001",
+            1,
+            0.035,
+            0.025,
+            50
+          ]
+        ]
+      }
+    },
+    {
+      "object_id": "UG-001/1",
+      "entity_id": "E-ROUTE_SEGMENT",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-UG-TRENCH"
+      ],
+      "rule_id": "R-UG-TRENCH",
+      "layer": "inst_tray",
+      "geometry": {
+        "a": [
+          30,
+          -0.8,
+          0
+        ],
+        "b": [
+          30,
+          -0.8,
+          20
+        ],
+        "width_m": 0.3,
+        "tiers": 1
+      },
+      "attributes": {
+        "kind": "ug_trench",
+        "run": "UG-001",
+        "fill": 0.1,
+        "cables": [
+          "MC-001"
+        ],
+        "cable_section": []
+      }
+    },
+    {
+      "object_id": "FT-001",
+      "entity_id": "E-FITTING",
+      "operation": "ADD",
+      "scope_ids": [
+        "CI-TR-LADDER"
+      ],
+      "rule_id": "R-TR-LADDER",
+      "layer": "inst_tray",
+      "geometry": {
+        "type": "ELBOW_90_H",
+        "point": [
+          30,
+          11,
+          0
+        ],
+        "dirs": [
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        "width_m": 0.3,
+        "radius_m": 0.6,
+        "drop_m": 0
+      },
+      "attributes": {
+        "joins": [
+          "TR-001",
+          "TR-002"
+        ]
+      }
+    }
+  ]
+}

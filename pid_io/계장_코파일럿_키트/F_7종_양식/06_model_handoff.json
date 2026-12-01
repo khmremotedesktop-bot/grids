@@ -1,0 +1,72 @@
+{
+  "schema_version": "AI3D-HANDOFF-1.1",
+  "profile_id": "T1-CI",
+  "scope_rev": "scopeRev01",
+  "rule_rev": "ruleRev01",
+  "model_rev": "R01",
+  "baseline": {
+    "source_id": "SRC-3D",
+    "filename": "<배관팀 3D HTML>",
+    "revision": "<Rev>",
+    "sha256": "<S01에서 계산>"
+  },
+  "disposition": "PENDING",
+  "model_scope_ids": [
+    "CI-JB",
+    "CI-CB-FIELD",
+    "CI-CB-MULTI",
+    "CI-CB-PKG",
+    "CI-CB-IRP",
+    "CI-CB-COMM",
+    "CI-TR-LADDER",
+    "CI-UG-TRENCH"
+  ],
+  "rationale": "배관 3D 복제본에 계장 레이어 3개(inst_tray · inst_cable · inst_jb)만 추가. 원본 객체 변경 없음. 분기 케이블은 구조화 데이터에만.",
+  "approval": {
+    "by": "",
+    "date": "",
+    "rev": "R01",
+    "status": "PENDING"
+  },
+  "artifacts": [
+    {
+      "path": "model/<원본이름>_CI_R01.html",
+      "kind": "SUPPLEMENTED_MODEL",
+      "sha256": "",
+      "size_bytes": null
+    },
+    {
+      "path": "model/<원본이름>_CI_R01.json",
+      "kind": "STRUCTURED_MODEL_DATA",
+      "sha256": "",
+      "size_bytes": null
+    }
+  ],
+  "changes": [],
+  "checks": [
+    {
+      "check_id": "BASELINE_INTEGRITY",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "check_id": "GEOMETRY_ATTRIBUTES",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "check_id": "QUANTITY_RECONCILIATION",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "check_id": "REPRODUCIBILITY",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    }
+  ]
+}

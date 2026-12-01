@@ -1,0 +1,182 @@
+{
+  "schema_version": "AI3D-HANDOFF-1.1",
+  "profile_id": "T1-CI",
+  "scope_rev": "scopeRev01",
+  "rule_rev": "ruleRev01",
+  "model_rev": "R01",
+  "task_id": "T1",
+  "discipline_id": "CI",
+  "instruction_rev": "R9-G6",
+  "status": "DRAFT_NOT_READY",
+  "scope_approval": {
+    "by": "",
+    "date": "",
+    "rev": "scopeRev01"
+  },
+  "engineering_approval": {
+    "by": "",
+    "date": "",
+    "rev": "ruleRev01",
+    "status": "PENDING"
+  },
+  "sources": [
+    {
+      "source_id": "SRC-3D",
+      "filename": "<배관팀 3D HTML 실제 파일명>",
+      "revision": "<Rev>",
+      "authority": "SEED_PROTOTYPE",
+      "checksum": "<SHA-256>",
+      "note": "이 프로젝트의 기준 원본(baseline). 읽기만"
+    },
+    {
+      "source_id": "SRC-PID",
+      "filename": "<P&ID 파일명>",
+      "revision": "<Rev>",
+      "authority": "VERIFIED_SOURCE",
+      "checksum": null,
+      "note": "계기 · 패키지 · 신호"
+    },
+    {
+      "source_id": "SRC-PFD",
+      "filename": "<PFD 파일명>",
+      "revision": "<Rev>",
+      "authority": "VERIFIED_SOURCE",
+      "checksum": null,
+      "note": "장비 · 유닛 대조"
+    },
+    {
+      "source_id": "SRC-PLOT",
+      "filename": "<PLOT PLAN 파일명>",
+      "revision": "<Rev>",
+      "authority": "VERIFIED_SOURCE",
+      "checksum": null,
+      "note": "룸 · 도로 · 3D 대조"
+    },
+    {
+      "source_id": "SRC-IDX",
+      "filename": "<Instrument Index 파일명 - 없으면 이 줄 삭제>",
+      "revision": "<Rev>",
+      "authority": "VERIFIED_SOURCE",
+      "checksum": null,
+      "note": "있으면 계기 목록 우선"
+    },
+    {
+      "source_id": "SRC-KIT-A",
+      "filename": "A_팀기준값.csv",
+      "revision": "TEAM-R01",
+      "authority": "REFERENCE",
+      "checksum": null,
+      "note": "계장팀 기준값. 공종 책임자 승인 후 APPROVED_ENGINEERING"
+    },
+    {
+      "source_id": "SRC-KIT-B",
+      "filename": "B_계장_3D_그리기_방법.md",
+      "revision": "TEAM-R01",
+      "authority": "REFERENCE",
+      "checksum": null,
+      "note": "그리기 규칙 D-xx"
+    },
+    {
+      "source_id": "SRC-KIT-C",
+      "filename": "C_계장_물량_기준.md",
+      "revision": "TEAM-R01",
+      "authority": "REFERENCE",
+      "checksum": null,
+      "note": "물량 규칙 C-xx"
+    },
+    {
+      "source_id": "SRC-CAT",
+      "filename": "케이블 외경 (제조사 공개 카탈로그 검색값)",
+      "revision": "2026-11",
+      "authority": "REFERENCE",
+      "checksum": null,
+      "note": "K-CB-12~15. 회사 데이터시트 오면 교체"
+    }
+  ],
+  "expected_scope_ids": [
+    "CI-JB",
+    "CI-CB-FIELD",
+    "CI-CB-MULTI",
+    "CI-CB-PKG",
+    "CI-CB-IRP",
+    "CI-CB-COMM",
+    "CI-TR-LADDER",
+    "CI-UG-TRENCH",
+    "CI-X-INST",
+    "CI-X-IO",
+    "CI-X-PERF",
+    "CI-X-SUP",
+    "CI-X-AGTRAY",
+    "CI-X-MCCIRP",
+    "CI-X-VENDOR",
+    "CI-X-FG"
+  ],
+  "model_required_scope_ids": [
+    "CI-JB",
+    "CI-CB-FIELD",
+    "CI-CB-MULTI",
+    "CI-CB-PKG",
+    "CI-CB-IRP",
+    "CI-CB-COMM",
+    "CI-TR-LADDER",
+    "CI-UG-TRENCH"
+  ],
+  "required_standard_codes": [],
+  "linked_standard_codes": [],
+  "gate_results": [
+    {
+      "gate_id": "G1",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "gate_id": "G2",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "gate_id": "G3",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "gate_id": "G4",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "gate_id": "G5",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    },
+    {
+      "gate_id": "G6",
+      "status": "HOLD",
+      "evidence": "",
+      "reviewed_by": ""
+    }
+  ],
+  "issues": [
+    {
+      "issue_id": "IS-FG",
+      "status": "OPEN",
+      "scope_ids": [
+        "CI-X-FG"
+      ],
+      "reason": "F&G 검지기 · 경보가 P&ID에 없음",
+      "action": "포함 여부 · 개략값 기준 결정",
+      "owner": "계장 공종 책임자"
+    }
+  ],
+  "correction_policy": "원도 표시값 / AI 판독값 / 엔지니어 수정값을 evidence/CORRECTIONS.csv에 분리 기록",
+  "margin_policy": "피팅 · 여유 할증(K-TR-08 · K-UG-05)은 05 margin_value로 raw와 분리",
+  "_kit": {
+    "kit_rev": "TEAM-R01",
+    "note": "계장팀 키트 양식. <...> 칸과 빈칸을 프로젝트 값으로 채움. 승인 칸은 사람만."
+  }
+}
