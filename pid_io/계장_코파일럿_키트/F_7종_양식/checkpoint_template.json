@@ -1,0 +1,65 @@
+{
+  "profile_id": "T1-CI",
+  "stage": "S00",
+  "versions": {
+    "instruction_rev": "R9-G6",
+    "scope_rev": "scopeRev01",
+    "rule_rev": "ruleRev01",
+    "model_rev": "R01"
+  },
+  "source_registry": [
+    {
+      "source_id": "SRC-3D",
+      "filename": "<배관팀 3D HTML 실제 파일명>",
+      "revision": "<Rev>"
+    },
+    {
+      "source_id": "SRC-PID",
+      "filename": "<P&ID 파일명>",
+      "revision": "<Rev>"
+    },
+    {
+      "source_id": "SRC-PFD",
+      "filename": "<PFD 파일명>",
+      "revision": "<Rev>"
+    },
+    {
+      "source_id": "SRC-PLOT",
+      "filename": "<PLOT PLAN 파일명>",
+      "revision": "<Rev>"
+    },
+    {
+      "source_id": "SRC-IDX",
+      "filename": "<Instrument Index 파일명 - 없으면 이 줄 삭제>",
+      "revision": "<Rev>"
+    },
+    {
+      "source_id": "SRC-KIT-A",
+      "filename": "A_팀기준값.csv",
+      "revision": "TEAM-R03"
+    },
+    {
+      "source_id": "SRC-KIT-B",
+      "filename": "B_계장_3D_그리기_방법.md",
+      "revision": "TEAM-R03"
+    },
+    {
+      "source_id": "SRC-KIT-C",
+      "filename": "C_계장_물량_기준.md",
+      "revision": "TEAM-R03"
+    },
+    {
+      "source_id": "SRC-CAT",
+      "filename": "케이블 외경 (제조사 공개 카탈로그 검색값)",
+      "revision": "2026-11"
+    }
+  ],
+  "confirmed_decisions": [],
+  "pending_issues": [],
+  "draft_files": [],
+  "next_step": "S00",
+  "updated_at": "",
+  "_kit": {
+    "kit_rev": "TEAM-R03"
+  }
+}

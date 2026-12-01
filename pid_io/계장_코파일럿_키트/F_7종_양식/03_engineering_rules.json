@@ -1,0 +1,586 @@
+{
+  "schema_version": "AI3D-HANDOFF-1.1",
+  "profile_id": "T1-CI",
+  "scope_rev": "scopeRev01",
+  "rule_rev": "ruleRev01",
+  "model_rev": "R01",
+  "rules": [
+    {
+      "rule_id": "R-JB",
+      "title": "정션박스 개수 · 크기 · 자리",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-JB"
+      ],
+      "input_field_ids": [
+        "K-JB-01",
+        "K-JB-02",
+        "K-JB-03",
+        "K-JB-04",
+        "K-JB-05",
+        "K-JB-06",
+        "K-JB-07",
+        "K-JB-08",
+        "K-JB-09",
+        "K-JB-10",
+        "K-JB-11",
+        "K-JB-12",
+        "K-JB-13",
+        "K-JB-14",
+        "K-JB-15"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "분리 묶음 = (가는 길: 필드/Skid, 유닛 K-JB-05, 시스템 K-JB-06, 신호 K-JB-07~09, IS K-JB-10). 묶음이 다르면 같은 JB 금지 (C-JB-01)",
+          "result_key": "groups"
+        },
+        {
+          "step_id": "S2",
+          "operation": "묶음마다 서쪽 · 북쪽 계기부터 반경 K-JB-03 안 계기를 한 JB로. 한 JB 최대 가닥 = floor(max(K-JB-01) / (1 + K-JB-02)) (C-JB-02)",
+          "result_key": "clusters"
+        },
+        {
+          "step_id": "S3",
+          "operation": "JB 크기 = K-JB-01 중 n × (1 + K-JB-02) 이상인 최소값, RTD는 T (C-JB-03)",
+          "result_key": "jb_size"
+        },
+        {
+          "step_id": "S4",
+          "operation": "사용 ≤ K-JB-04인 JB는 같은 묶음 가까운 JB(반경 × 2 안)에 크기 여유 있으면 합침 (C-JB-04)",
+          "result_key": "merged"
+        },
+        {
+          "step_id": "S5",
+          "operation": "자리: 묶음 중심 K-JB-12 안 랙 기둥 자리(기둥에서 바깥 K-JB-13) 우선, 없으면 장비 자리(외곽에서 K-JB-14). 랙 칸 · 3D 장비 상자 안 금지. 비용 = 분기 길이 합 + 멀티 경로 길이, 자리당 최대 K-JB-15 (C-JB-05 · 06)",
+          "result_key": "jb_slot"
+        },
+        {
+          "step_id": "S6",
+          "operation": "자리 확정 뒤 계기를 가장 가까운 같은 묶음 JB로 재배정 2회 → 크기 재계산. 번호 JB-nnn 제어실 경로 가까운 순 (C-JB-06 · 07)",
+          "result_key": "jb_list"
+        },
+        {
+          "step_id": "S7",
+          "operation": "출력 = JB 개수 (크기 · 종류 · 시스템별)",
+          "result_key": "CI-JB"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-JB",
+          "result_key": "CI-JB",
+          "unit": "EA"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "개수(정수)",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-JB"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-JB-01, K-JB-02, K-JB-03, K-JB-04, K-JB-05, K-JB-06, K-JB-07, K-JB-08, K-JB-09, K-JB-10, K-JB-11, K-JB-12, K-JB-13, K-JB-14, K-JB-15"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-CB-FIELD",
+      "title": "분기 케이블 길이 (계기 → JB)",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-CB-FIELD"
+      ],
+      "input_field_ids": [
+        "K-CB-01",
+        "K-CB-02",
+        "K-CB-03",
+        "K-CB-09",
+        "K-CB-10",
+        "K-RT-08",
+        "K-JB-16",
+        "K-GEN-01",
+        "K-GEN-02"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "하드와이어 IO 1점 = 1가닥. 사양 AI · AO · DI = K-CB-01, DO = K-CB-02, RTD = K-CB-03 (C-CB-01)",
+          "result_key": "field_cables"
+        },
+        {
+          "step_id": "S2",
+          "operation": "d = |ΔX| + |ΔZ| + |EL(K-RT-08) − EL(K-JB-16)|, 수평 < K-CB-10이면 K-CB-10 (C-CB-02)",
+          "result_key": "d"
+        },
+        {
+          "step_id": "S3",
+          "operation": "L = ceil(d × K-CB-09 × (1 + K-GEN-01) / K-GEN-02) × K-GEN-02",
+          "result_key": "length"
+        },
+        {
+          "step_id": "S4",
+          "operation": "출력 = 사양별 m 합 (가닥 수 같이 표시)",
+          "result_key": "CI-CB-FIELD"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-CB-FIELD",
+          "result_key": "CI-CB-FIELD",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-CB-FIELD"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-CB-01, K-CB-02, K-CB-03, K-CB-09, K-CB-10, K-RT-08, K-JB-16, K-GEN-01, K-GEN-02"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-CB-MULTI",
+      "title": "JB 멀티 케이블 길이 (JB → 룸)",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-CB-MULTI"
+      ],
+      "input_field_ids": [
+        "K-RT-10",
+        "K-RT-11",
+        "K-RT-12",
+        "K-RT-13",
+        "K-CB-04",
+        "K-CB-05",
+        "K-RT-01",
+        "K-RT-02",
+        "K-RT-04",
+        "K-RT-05",
+        "K-RT-06",
+        "K-RT-07",
+        "K-RT-09",
+        "K-TR-09",
+        "K-GEN-01",
+        "K-GEN-02",
+        "K-GEN-04"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "JB당 1가닥, 크기 = JB 크기 (K-CB-05), 굵기 · 차폐 K-CB-04 (C-CB-03)",
+          "result_key": "multi_cables"
+        },
+        {
+          "step_id": "S2",
+          "operation": "경로: 3D 위 1 m 격자 4방향, 랙 칸 비용 1 / 랙 밖 K-RT-02, 3D 장비 상자 · 기초 · 건물 통과 불가, 경계석 · 전기 띠 K-RT-12 안 막음. 룸(K-GEN-04)에서 최단 경로 (C-RT-01)",
+          "result_key": "route"
+        },
+        {
+          "step_id": "S3",
+          "operation": "랙 칸 = 3D 랙 중심선 ± (폭/2 + K-RT-06). 경로 · 트레이 종류 · 높이 모두 이 한 가지 판정 (C-RT-02)",
+          "result_key": "rack_cells"
+        },
+        {
+          "step_id": "S4",
+          "operation": "높이: 랙 칸 = 그 랙 cable_el (K-TR-09), 랙 밖 = K-RT-07, 출발 JB 중심 EL → 룸 인입 K-RT-09. 오르내림 높이 합산, 라이저는 랙 밖 · 금지 위치(K-RT-13) 피함, 메인 트레이 아래로 빠짐 (C-RT-03)",
+          "result_key": "path_3d"
+        },
+        {
+          "step_id": "S5",
+          "operation": "L = ceil((수평 + 오르내림) × (1 + K-GEN-01) / K-GEN-02) × K-GEN-02 (C-RT-04)",
+          "result_key": "length"
+        },
+        {
+          "step_id": "S6",
+          "operation": "출력 = 사양별 m 합",
+          "result_key": "CI-CB-MULTI"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-CB-MULTI",
+          "result_key": "CI-CB-MULTI",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-CB-MULTI"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-RT-10, K-RT-11, K-RT-12, K-RT-13, K-CB-04, K-CB-05, K-RT-01, K-RT-02, K-RT-04, K-RT-05, K-RT-06, K-RT-07, K-RT-09, K-TR-09, K-GEN-01, K-GEN-02, K-GEN-04"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-CB-PKG",
+      "title": "패키지 직결 멀티 (UCP → 룸)",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-CB-PKG"
+      ],
+      "input_field_ids": [
+        "K-IO-07",
+        "K-IO-08",
+        "K-CB-04",
+        "K-CB-06",
+        "K-JB-02",
+        "K-GEN-01",
+        "K-GEN-02"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "패키지 · 시스템 · 아날로그/디지털마다 1가닥, 점수 = K-IO-08 합 (C-CB-04)",
+          "result_key": "pkg_groups"
+        },
+        {
+          "step_id": "S2",
+          "operation": "크기 = K-CB-06 중 점수 × (1 + K-JB-02) 이상 최소, 48P 넘으면 나눔",
+          "result_key": "size"
+        },
+        {
+          "step_id": "S3",
+          "operation": "출발 = 패키지 제어반 (모르면 패키지 장비 중심, 추정 표시), 경로 · 길이는 R-CB-MULTI S2~S5",
+          "result_key": "length"
+        },
+        {
+          "step_id": "S4",
+          "operation": "출력 = 사양별 m 합",
+          "result_key": "CI-CB-PKG"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-CB-PKG",
+          "result_key": "CI-CB-PKG",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-CB-PKG"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-IO-07, K-IO-08, K-CB-04, K-CB-06, K-JB-02, K-GEN-01, K-GEN-02"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-CB-IRP",
+      "title": "IRP 멀티 (IRP → 룸)",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-CB-IRP"
+      ],
+      "input_field_ids": [
+        "K-IO-10",
+        "K-IO-11",
+        "K-CB-04",
+        "K-CB-06",
+        "K-JB-02",
+        "K-GEN-01",
+        "K-GEN-02"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "MCC 신호(K-IO-10)를 시스템 · 신호별로 묶음, 출발 = 전기실 IRP (K-IO-11). MCC ↔ IRP는 안 셈 (C-CB-05)",
+          "result_key": "irp_groups"
+        },
+        {
+          "step_id": "S2",
+          "operation": "크기 = K-CB-06 중 점수 × (1 + K-JB-02) 이상 최소",
+          "result_key": "size"
+        },
+        {
+          "step_id": "S3",
+          "operation": "경로 · 길이 = R-CB-MULTI S2~S5",
+          "result_key": "length"
+        },
+        {
+          "step_id": "S4",
+          "operation": "출력 = 사양별 m 합",
+          "result_key": "CI-CB-IRP"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-CB-IRP",
+          "result_key": "CI-CB-IRP",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-CB-IRP"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-IO-10, K-IO-11, K-CB-04, K-CB-06, K-JB-02, K-GEN-01, K-GEN-02"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-CB-COMM",
+      "title": "통신 케이블",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-CB-COMM"
+      ],
+      "input_field_ids": [
+        "K-IO-09",
+        "K-CB-08",
+        "K-GEN-01",
+        "K-GEN-02"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "패키지 통신 포트마다 1가닥 (K-IO-09), 사양 K-CB-08 (C-CB-06)",
+          "result_key": "comm_cables"
+        },
+        {
+          "step_id": "S2",
+          "operation": "경로 · 길이 = R-CB-MULTI S2~S5",
+          "result_key": "length"
+        },
+        {
+          "step_id": "S3",
+          "operation": "출력 = 사양별 m 합",
+          "result_key": "CI-CB-COMM"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-CB-COMM",
+          "result_key": "CI-CB-COMM",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-CB-COMM"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-IO-09, K-CB-08, K-GEN-01, K-GEN-02"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-TR-LADDER",
+      "title": "사다리 트레이 (랙 위 + 드롭)",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-TR-LADDER"
+      ],
+      "input_field_ids": [
+        "K-TR-17",
+        "K-TR-18",
+        "K-TR-01",
+        "K-TR-02",
+        "K-TR-03",
+        "K-TR-04",
+        "K-TR-05",
+        "K-TR-06",
+        "K-TR-07",
+        "K-TR-08",
+        "K-CB-12",
+        "K-CB-13",
+        "K-CB-14",
+        "K-CB-15",
+        "K-RT-05"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S0",
+          "operation": "받침 구조물(랙 · 오버브리지 · 서브 랙)이 3D에 있는 칸에만 사다리 트레이. 받침 없으면 트레이 없음 - 물량 · 그림 모두 (K-TR-17, C-TR-00)",
+          "result_key": "supported_cells"
+        },
+        {
+          "step_id": "S1",
+          "operation": "간선 경로를 1 m 격자 변으로 쪼개 변마다 지나가는 케이블 목록. 같은 목록이 지나가는 일직선 = 구간 1개. 받침 있는 랙 칸 구간만 (C-TR-01)",
+          "result_key": "segments"
+        },
+        {
+          "step_id": "S2",
+          "operation": "구분: 신호 / 통신(K-TR-06) / IS(K-TR-07) (C-TR-02)",
+          "result_key": "classes"
+        },
+        {
+          "step_id": "S3",
+          "operation": "A = Σ π/4 × OD² (OD = K-CB-12~15). 폭 = K-TR-01 중 A ≤ 폭 × K-TR-02 × K-TR-03 최소. 900으로 넘치면 n = ceil(A / (900 × K-TR-02 × K-TR-03)) 단 (C-TR-03)",
+          "result_key": "width_tiers"
+        },
+        {
+          "step_id": "S4",
+          "operation": "드롭 트레이: 랙 경로 JB마다 K-TR-18 한 단, 길이 = JB 윗면 ~ 메인 트레이 바닥(수직) + 랙 밖 수평 (C-TR-07)",
+          "result_key": "drops"
+        },
+        {
+          "step_id": "S5",
+          "operation": "raw = Σ 구간 길이 × 단 (구분 · 폭별) + 드롭(수직) 따로 한 줄, margin = raw × K-TR-08 (따로 적음) (C-TR-05)",
+          "result_key": "CI-TR-LADDER"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-TR-LADDER",
+          "result_key": "CI-TR-LADDER",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-TR-LADDER"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-TR-17, K-TR-18, K-TR-01, K-TR-02, K-TR-03, K-TR-04, K-TR-05, K-TR-06, K-TR-07, K-TR-08, K-CB-12, K-CB-13, K-CB-14, K-CB-15, K-RT-05"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    },
+    {
+      "rule_id": "R-UG-TRENCH",
+      "title": "UG 케이블 트렌치",
+      "rule_kind": "QUANTITY",
+      "scope_ids": [
+        "CI-UG-TRENCH"
+      ],
+      "input_field_ids": [
+        "K-RT-12",
+        "K-UG-01",
+        "K-UG-02",
+        "K-UG-03",
+        "K-UG-04",
+        "K-UG-05",
+        "K-RT-03",
+        "K-RT-07",
+        "K-RT-05"
+      ],
+      "preconditions": "S02 범위 승인 · S01 계기 목록 확인 · 배관 3D 랙 · 장비 읽기 완료",
+      "steps": [
+        {
+          "step_id": "S1",
+          "operation": "R-TR-LADDER S1의 구간 중 받침 있는 랙 칸이 아닌 간선 구간 (K-RT-03). 중심선 · 끝점은 기초 · 경계석 · 전기 띠 밖 (K-RT-12, C-UG-00)",
+          "result_key": "segments"
+        },
+        {
+          "step_id": "S2",
+          "operation": "폭 = K-UG-01 중 A ≤ 폭 × K-UG-02 × K-UG-03 최소, 1200 넘치면 브래킷 단 추가 (C-UG-01)",
+          "result_key": "width"
+        },
+        {
+          "step_id": "S3",
+          "operation": "번호: 분기 없이 이어지고 폭 · 단이 같으면 한 줄 = UG-nnn, 구간 UG-nnn/k (C-UG-02)",
+          "result_key": "runs"
+        },
+        {
+          "step_id": "S4",
+          "operation": "raw = Σ 길이 (폭별), margin = raw × K-UG-05 따로 (C-UG-03)",
+          "result_key": "CI-UG-TRENCH"
+        }
+      ],
+      "outputs": [
+        {
+          "scope_id": "CI-UG-TRENCH",
+          "result_key": "CI-UG-TRENCH",
+          "unit": "m"
+        }
+      ],
+      "grouping": "사양 · 크기 · 폭 · 구분별 (01 spec 참고)",
+      "deduplication": "IO 1점 = 1가닥, 같은 태그 여러 시트는 하나 (확인 필요 표시), 케이블은 한 구간에 한 번",
+      "rounding": "케이블 길이 K-GEN-02 단위 올림, JB · 트레이는 정수 · 표준 규격",
+      "exceptions": "C 파일 2절 '케이블 없음' 행 · 범위 밖 항목(01 OUT_OF_SCOPE · OTHER_PACKAGE)",
+      "missing_policy": "HOLD",
+      "evidence": [
+        {
+          "source_id": "SRC-KIT-C",
+          "locator": "C 파일 R-UG-TRENCH"
+        },
+        {
+          "source_id": "SRC-KIT-A",
+          "locator": "K-RT-12, K-UG-01, K-UG-02, K-UG-03, K-UG-04, K-UG-05, K-RT-03, K-RT-07, K-RT-05"
+        }
+      ],
+      "status": "DRAFT",
+      "approved_by": "",
+      "approval_date": ""
+    }
+  ]
+}

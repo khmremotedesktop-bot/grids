@@ -1,0 +1,271 @@
+{
+  "schema_version": "AI3D-HANDOFF-1.1",
+  "profile_id": "T1-CI",
+  "scope_rev": "scopeRev01",
+  "rule_rev": "ruleRev01",
+  "model_rev": "R01",
+  "cases": [
+    {
+      "case_id": "TC-NORMAL-01",
+      "test_type": "NORMAL",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "확인된 계기 목록 · 배관 3D 그대로",
+        "changes": {}
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-CHANGED-JB60",
+      "test_type": "CHANGED",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "JB 크기 목록을 60/80으로 (K-JB-01)",
+        "changes": {
+          "K-JB-01": "60/80"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-CHANGED-MOVE",
+      "test_type": "CHANGED",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "JB 하나를 다른 랙 기둥 자리로 옮김 (사람 결정)",
+        "changes": {
+          "jb_move": "<JB 번호 → 자리>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-CHANGED-PKG",
+      "test_type": "CHANGED",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "패키지 하나의 연결 방식 혼합 → 벤더PLC+통신",
+        "changes": {
+          "package_mode": "<패키지 → 벤더PLC+통신>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-CHANGED-3D",
+      "test_type": "CHANGED",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "배관 3D 새 Rev (PLOT 변경 반영) → Q1부터 다시, 계장이 따라감 (C-IN-04)",
+        "changes": {
+          "baseline": "<새 배관 3D 파일 · Rev>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-MISSING-RACKEL",
+      "test_type": "MISSING",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "랙 하나의 cable_el 제거 → 그 랙 위 트레이 · 케이블 HOLD",
+        "changes": {
+          "remove": "F-RACK-EL <랙 id>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-MISSING-SYS",
+      "test_type": "MISSING",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "계기 하나의 시스템(DCS/ESD) 제거 → 그 계기 케이블 · JB HOLD",
+        "changes": {
+          "remove": "F-INST-SYS <태그>"
+        }
+      },
+      "source_id": "SRC-PID",
+      "locator": "<S05에서 채움>",
+      "independent": false
+    },
+    {
+      "case_id": "TC-HOLDOUT-01",
+      "test_type": "HOLDOUT",
+      "rule_ids": [
+        "R-JB",
+        "R-CB-FIELD",
+        "R-CB-MULTI",
+        "R-CB-PKG",
+        "R-CB-IRP",
+        "R-CB-COMM",
+        "R-TR-LADDER",
+        "R-UG-TRENCH"
+      ],
+      "scope_ids": [
+        "CI-JB",
+        "CI-CB-FIELD",
+        "CI-CB-MULTI",
+        "CI-CB-PKG",
+        "CI-CB-IRP",
+        "CI-CB-COMM",
+        "CI-TR-LADDER",
+        "CI-UG-TRENCH"
+      ],
+      "input_data": {
+        "description": "독립 실적 (끝난 프로젝트 또는 수기 계산서, 보정에 안 쓴 자료)",
+        "changes": {
+          "source": "<실적 자료 · 구역>"
+        }
+      },
+      "source_id": "<실적 source_id>",
+      "locator": "<S05에서 채움>",
+      "independent": true
+    }
+  ]
+}
