@@ -1,0 +1,59 @@
+# 정리 폴더 구조 (초안 - 사용자가 회사 폴더 구조를 주면 이 파일만 바꾼다)
+#
+# 파일 하나는 위에서부터 처음 맞는 폴더 하나로 간다 (첫 일치).
+# when 안의 조건은 모두 맞아야 한다(AND). 목록은 그중 하나(OR). 조건이 없으면 무조건 맞음.
+# when_not 안의 조건이 하나라도 맞으면 그 폴더가 아니다. 공종 미상은 "" 로 쓴다.
+#   relevance : 핵심 / 관련 / 참고 / 무관
+#   discipline: codes.yaml disciplines 키 (INST, PROC, ...)
+#   doctype   : codes.yaml doctypes 키 (SPEC, DS, ...)
+#   status    : ok / scanned / protected / encrypted / broken / unsupported / empty
+#   ext       : 확장자 (소문자, 점 없이)
+# path 안의 {discipline} 은 공종 이름(계장, 전기 …), {doctype} 은 문서 종류 이름, {status} 는 상태 이름(보안, 암호, 손상·오류 …)으로 바뀐다.
+#
+# 원본 폴더 구조를 유지하고 싶으면 keep_source_tree: true (정리 폴더 아래에 원본 하위 경로를 그대로 붙임).
+
+keep_source_tree: false
+
+folders:
+  # 못 읽었는데 이름으로도 공종을 못 정한 것만 따로 모은다 (보안이 걸려도 이름으로 분류되면 제자리로 감)
+  - path: "90_확인필요/{status}"
+    when: {status: [broken, empty]}
+  - path: "90_확인필요/{status}"
+    when: {status: [protected, encrypted], discipline: [""]}
+
+  - path: "00_입찰일반(ITB·계약)"
+    when: {discipline: [COMM]}
+
+  # 다른 공종 문서인데 계장 내용이 아주 많아 '핵심'이 된 것 (패키지 사양 등): 계장 폴더가 아니라 타공종 쪽에 둔다
+  - path: "40_계장관련_타공종/{discipline}"
+    when: {relevance: [핵심]}
+    when_not: {discipline: [INST, ""], doctype: [CE]}
+
+  - path: "10_계장/11_사양서"
+    when: {relevance: [핵심], doctype: [SPEC, MR]}
+  - path: "10_계장/12_데이터시트"
+    when: {relevance: [핵심], doctype: [DS]}
+  - path: "10_계장/13_리스트(Index·IO·Cable)"
+    when: {relevance: [핵심], doctype: [LIST]}
+  - path: "10_계장/14_철학·설명·C&E"
+    when: {relevance: [핵심], doctype: [PHIL, NARR, CE]}
+  - path: "10_계장/15_도면(구성·루프·훅업·배치)"
+    when: {relevance: [핵심], doctype: [DIAG, DWG, STD]}
+  - path: "10_계장/19_기타"
+    when: {relevance: [핵심]}
+
+  - path: "20_P&ID·PFD/21_P&ID"
+    when: {doctype: [PID]}
+  - path: "20_P&ID·PFD/22_PFD·UFD·HMB"
+    when: {doctype: [PFD]}
+
+  - path: "30_공통(기준·절차·업무범위)"
+    when: {discipline: [GEN]}
+
+  - path: "40_계장관련_타공종/{discipline}"
+    when: {relevance: [관련]}
+
+  - path: "50_타공종/{discipline}"
+    when: {relevance: [참고, 무관]}
+
+  - path: "99_미분류"

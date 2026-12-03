@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+tests/_tmp_member
+*_인덱스/
+*_정리/
