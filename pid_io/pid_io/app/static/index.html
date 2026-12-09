@@ -1189,7 +1189,7 @@ const BH_CARDS = [
  ["① 범위 · 시스템", [
   {t:"시스템 · 범위", c:"#2c7fc0", w:"STEP 3 · A", g:["A"], to:["c","A"], r:[["c","A01","ESD (SIS)"],["c","A02","F&G 별도"],["c","A03","벤더 PLC 내부 IO 포함"],["c","A05","DCS 소프트 태그 시트"]]},
   {t:"타부서 인터페이스", c:"#7e66cb", w:"STEP 3 · A / STEP 6", ids:["A04","mcc_from","mcc_mode"], to:["c","A"], r:[["c","A04","전기: MCC 신호"],["k","mcc_from","전기: MCC 신호 출발점"],["k","mcc_mode","전기: MCC 케이블"],["x","UPS · 충전기 · HVAC · 소방 알람","추가 예정"]]},
-  {t:"도면 읽기", c:"#5b6773", w:"STEP 3 · B", g:["B"], to:["c","B"], r:[["c","B01","트레인 반복 노트"],["c","B04","HOLD 계기"],["c","B05","Future · Spare 계기"],["c","B10","같은 태그가 여러 시트에"]]}]],
+  {t:"도면 읽기", c:"#5b6773", w:"STEP 3 · B", g:["B"], to:["c","B"], r:[["c","B01","동일 트레인 노트"],["c","B04","HOLD 계기"],["c","B05","Future · Spare 계기"],["c","B10","같은 태그가 여러 시트에"]]}]],
  ["② Typical (계기 1개 · 장비 1대당 IO)", [
   {t:"계기 · 신호", c:"#15ad60", w:"STEP 3 · G", g:["G"], to:["c","G"], r:[["c","G01","전송기 신호"],["c","G02","SIS 전송기"],["c","G05","온도"],["c","G03","분석기 Fault DI"]]},
   {t:"밸브", c:"#d1335d", w:"STEP 3 · E · F", g:["E","F"], to:["c","E"], r:[["c","E01","On/Off 리밋스위치"],["c","E02","On/Off 솔레노이드"],["c","E04","ESD 밸브 리밋 연결"],["c","F01","제어밸브 리밋스위치"],["x","MOV","추가 예정"]]},
@@ -1721,7 +1721,7 @@ function ckBranch(g, V) {
 }
 function ckItems(g, V, d) {
   const body = g.items.map(it => { const chg = String(V[it.id]) !== String(it.default);
-    return `<div class="item ${chg?"chg":""}" style="grid-template-columns:1fr 300px">
+    return `<div class="item ${chg?"chg":""} ${it.xp?"xp":""}" style="grid-template-columns:1fr 300px">
       <div><div class="nm">${esc(it.name)}</div>${it.help?`<div class="ef">${esc(it.help)}</div>`:""}</div>
       <div class="ctl">${chg?`<span class="def">기본 ${esc(ckDef(it))}</span>`:""}${ckCtl(it, V[it.id])}</div></div>`; }).join("");
   if (g.id !== "len") return body;

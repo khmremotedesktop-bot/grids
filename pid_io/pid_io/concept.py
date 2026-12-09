@@ -38,6 +38,23 @@ ITEM_STATUS = {
 }
 
 
+# v13.21 screen wording (instrument engineers' words). Each project keeps its own checklist workbook,
+# so names / explanations are replaced here by ID when read; values, choices and IDs stay as they are.
+LABELS = {
+    "A02": (None, "ON: GD · FD · 경보 IO를 F&G 시스템으로 따로 셈"),
+    "B01": ("동일 트레인 노트 적용", "ON: 'TRAIN 12~18 ARE IDENTICAL TO TRAIN 11' 같은 노트가 있으면 그 시트 IO를 트레인 수만큼 반영"),
+    "B02": ("노트 없는 시트의 트레인 수", "노트가 없을 때 쓸 트레인 수"),
+    "B06": ("벤더 공급 범위 경계선 인식 (1점쇄선 · 점선)", "경계 안 계기는 패키지 연결 방식(C01)대로 IO를 셈"),
+    "B10": (None, "Off-page로 반복 표기된 태그는 한 번만 셈"),
+    "C05": ("패키지 ESD Trip 명령 (DO, 대당)", None),
+    "C06": ("패키지 ESD Trip 상태 (DI, 대당)", None),
+    "C07": ("패키지 DCS 상태 - Run / Fault / Common Alarm (DI, 대당)", None),
+    "C08": ("패키지 DCS 명령 - Start / Permissive (DO, 대당)", None),
+    "H05": ("IO 카드당 채널 수", "카드 수 = 점수 ÷ 채널, 올림"),
+}
+LABEL_FIX = [("운전/Trip 점", "운전/Trip 신호")]          # phrases fixed inside explanations
+
+
 @dataclass
 class Point:
     typical: str
@@ -64,6 +81,12 @@ class Concept:
                 self.items[r[0]] = dict(name=r[1], type=r[2], value=r[3], default=r[4],
                                         choices=choices, effect=r[6] or "", basis=r[7] or "", group=group,
                                         status=st[0], status_note=st[1])
+                it = self.items[r[0]]
+                nm, ef = LABELS.get(r[0], (None, None))
+                it["name"] = nm or it["name"]
+                it["effect"] = ef or it["effect"]
+                for x, y in LABEL_FIX:
+                    it["effect"] = it["effect"].replace(x, y)
             elif r[0]:
                 group = str(r[0])
         self.points: list[Point] = []

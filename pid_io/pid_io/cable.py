@@ -29,8 +29,8 @@ from .schema import _num, _sel, _txt  # noqa: E402
 
 
 def _io_items(io, form, sq, shield, forms):
-    return [_sel(f"{io}_form", f"{io} 구성", forms, form),
-            _sel(f"{io}_sq", f"{io} 굵기 (SQ)", SQ, sq),
+    return [_sel(f"{io}_form", f"{io} 케이블 심선 구성", forms, form),
+            _sel(f"{io}_sq", f"{io} 도체 굵기 (SQ)", SQ, sq),
             _sel(f"{io}_shield", f"{io} 차폐", SHIELD, shield)]
 
 
@@ -73,19 +73,19 @@ SCHEMA = [
      "items": [
          _sel("group_by", "JB 묶는 단위", ["유닛(트레인)별", "P&ID 시트별", "Area 매핑표"], "유닛(트레인)별",
               "같은 단위 안에서 도면 순서(시트·위치)대로 채웁니다. Area 매핑표가 없으면 유닛별로 묶습니다"),
-         _sel("seg_system", "시스템 분리 (DCS / ESD / F&G)", ["분리", "혼합"], "분리", "끄면 시스템을 섞어 한 JB에 담습니다", on="분리"),
-         _sel("seg_ad", "아날로그 / 디지털 분리", ["분리", "혼합"], "분리", "끄면 AI·AO·DI·DO를 한 JB에 담습니다", on="분리"),
+         _sel("seg_system", "시스템 분리 (DCS / ESD / F&G)", ["분리", "혼합"], "분리", "혼합이면 DCS · ESD · F&G 신호를 한 JB에 같이 받습니다", on="분리"),
+         _sel("seg_ad", "아날로그 / 디지털 분리", ["분리", "혼합"], "분리", "혼합이면 AI · AO · DI · DO를 한 JB에 같이 받습니다", on="분리"),
          _sel("seg_do", "DO 별도 JB", ["DI와 같이", "별도"], "DI와 같이", "솔레노이드 24VDC 전원선을 분리할 때", on="별도"),
          _sel("rtd_mode", "RTD 별도 JB (Triad)", ["별도 JB (Triad)", "아날로그 JB에 포함"], "별도 JB (Triad)",
-              "끄면 RTD를 아날로그 JB에 넣습니다", on="별도 JB (Triad)"),
+              "아날로그 JB에 포함이면 RTD를 아날로그 JB에 같이 받습니다", on="별도 JB (Triad)"),
          _sel("is_rule", "IS / Non-IS", ["전부 Non-IS", "아날로그(AI·AO·RTD)는 IS", "전부 IS"], "전부 Non-IS",
-              "인덱스 결정사항 7번: IS 열은 만들지 않기로 함. 프로젝트에서 IS를 나눌 때만 바꾸세요 (IS는 JB·케이블을 따로 씀)"),
+              "보통 전부 Non-IS. IS를 나누면 IS JB · 케이블 · 트레이가 따로 잡힙니다"),
          _sel("pkg_if", "패키지 인터페이스 신호 (운전·Trip 등)", ["제어반(UCP) → 룸 직결", "Skid JB 경유"],
-              "제어반(UCP) → 룸 직결", "체크리스트 패키지 Typical로 생긴 행. 직결이면 패키지·시스템마다 멀티 1가닥"),
+              "제어반(UCP) → 룸 직결", "패키지 운전 · Trip 신호 (체크리스트 C05~C08). UCP 직결이면 패키지 · 시스템마다 멀티 1가닥"),
          _sel("pkg_route", "패키지(벤더 경계) 안 계기", ["패키지마다 Skid JB", "일반 필드 JB에 포함"],
-              "패키지마다 Skid JB", "도면에 그려진 경계 안 계기. 인덱스 결정사항 16번 ★ (경계 안 = Skid)"),
+              "패키지마다 Skid JB", "벤더 경계 안에 그려진 계기. 보통 패키지마다 Skid JB로 받습니다"),
          _sel("mcc_from", "MCC 신호 출발점", ["IRP (인터포징 릴레이 판넬)", "MCC 직접"], "IRP (인터포징 릴레이 판넬)",
-              "MCC↔IRP는 전기실 안 배선(전기 범위)이라 집계하지 않고, IRP → DCS/ESD 캐비닛 케이블만 셉니다"),
+              "MCC ↔ IRP는 전기실 안 배선(전기 범위)이라 빼고, IRP → DCS · ESD 캐비닛 케이블만 셉니다"),
          _sel("mcc_mode", "MCC 신호 케이블", ["멀티페어 집합", "모터당 1가닥 멀티코어"],
               "멀티페어 집합", "MCC 신호는 필드 JB를 거치지 않고 전기실에서 룸으로 바로 갑니다"),
          _sel("mcc_sq", "MCC 케이블 굵기 (SQ)", SQ, "1.25"),
@@ -98,26 +98,26 @@ SCHEMA = [
          _sel("main_route", "간선 (JB → 룸)", ["랙 (AG)", "UG 트렌치", "AG 서포트"], "랙 (AG)"),
          _num("rack_el", "랙 최상단 높이 (트레이 EL)", 6.0, "m", "케이블 트레이는 파이프랙 최상단을 탑니다. 그 단의 높이", 0.5),
          _sel("rack_src", "랙 출처", ["PLOT 인식", "3D 모델 랙", "둘 다"], "PLOT 인식",
-              "둘 다 (프로토콜 P11, 3D 모델 있을 때 권장): PLOT과 3D에 같은 랙이 있으면 하나로 보고 형상은 3D, "
-              "PLOT에만 있는 랙은 그대로, 3D에만 있는 랙(오버브리지·서브 랙)은 아래 설정대로. 3D 모델 랙: 3D 랙만 (PLOT 랙 버림)"),
+              "둘 다 (3D 모델이 있으면 권장): 같은 랙은 3D 형상으로, PLOT에만 있는 랙은 그대로, "
+              "3D에만 있는 랙(오버브리지 · 서브 랙)은 아래 설정대로. 3D 모델 랙: 3D 랙만 씀"),
          _sel("rack_el_src", "랙 트레이 EL 출처", ["체크리스트 값", "3D 모델 케이블 단"], "체크리스트 값",
-              "3D 모델 케이블 단: 모델의 랙별 케이블 단 EL(RK.cable)을 위 '랙 최상단 높이' 대신 씀 (랙이 여럿이면 가장 긴 랙 값)"),
+              "3D 모델 케이블 단: 3D 모델에 적힌 랙 케이블 단 EL을 위 '랙 최상단 높이' 대신 씀 (랙이 여럿이면 가장 긴 랙 값)"),
          _sel("rack_refs", "3D 모델 오버브리지 · 서브 랙", ["사용", "서브 랙만", "안 씀"], "사용",
               "랙 출처가 3D일 때, 모델의 참조 객체(도로 횡단 오버브리지, 트레인 크로스 랙, 패키지 서브 랙)도 랙으로. 케이블 단 EL = 그 구조물 높이"),
-         _txt("rack_refs_off", "빼는 3D 참조 랙 (ID)", "REF-OB3",
-              "쉼표로 구분. 기본 REF-OB3 = GIS↔MCB 다리 (전기 통로, 넣으면 패키지 간선이 돌아가 케이블 +3.2 km)"),
+         _txt("rack_refs_off", "빼는 3D 참조 랙 (ID)", "",
+              "케이블이 타면 안 되는 3D 랙 ID, 쉼표로 구분 (예: 전기 전용 다리)"),
          _sel("no_rack", "랙 없는 구간 (계기 → JB)", ["AG 서포트", "UG 트렌치"], "AG 서포트",
               "분기 케이블. 수소 등 가스 체류 우려가 있으면 보통 AG"),
          _sel("trunk_off", "랙 없는 구간 (간선: JB·패키지·IRP → 룸)", ["UG 트렌치", "AG 서포트"], "UG 트렌치",
               "랙을 타지 않는 간선 구간. UG면 STEP 8에 UG(트렌치) 물량으로, AG면 사다리 트레이로 잡힙니다"),
-         _num("sup_el", "AG 서포트 높이 (EL)", 3.0, "m", "", 0.5),
-         _num("ug_depth", "UG 매설 깊이", 0.8, "m", "", 0.1),
-         _num("inst_el", "계기 높이 (EL)", 1.5, "m", "", 0.1),
-         _num("jb_el", "JB 높이 (EL)", 1.2, "m", "", 0.1),
+         _num("sup_el", "AG 서포트 높이 (EL)", 3.0, "m", "지면(FGL) 기준", 0.5),
+         _num("ug_depth", "UG 매설 깊이", 0.8, "m", "지면(FGL)에서 케이블까지", 0.1),
+         _num("inst_el", "계기 높이 (EL)", 1.5, "m", "지면(FGL) 기준 계기 설치 높이", 0.1),
+         _num("jb_el", "JB 높이 (EL)", 1.2, "m", "지면(FGL) 기준 JB 설치 높이", 0.1),
          _num("room_el", "룸 케이블 인입 높이 (EL)", 0.0, "m", "케이블 피트·바닥이면 0", 0.1),
-         _num("rack_pref", "랙 우선도", 3, "", "랙 밖 1m를 랙 몇 m로 볼지. 클수록 돌아가더라도 랙을 탑니다", 0.5),
+         _num("rack_pref", "랙 우선 가중치", 3, "", "클수록 조금 돌아가도 랙을 탑니다 (보통 2~3)", 0.5),
          _num("rack_width", "직접 그린 랙 폭", 6, "m", "PLOT 화면에서 다각선으로 그린 랙의 폭"),
-         _num("route_factor", "분기 우회계수", 1.1, "", "계기 → JB 직각 거리 × 계수 (짧은 구간이라 경로 탐색 생략)", 0.05),
+         _num("route_factor", "분기 우회계수", 1.1, "", "계기 → JB 직각 거리 × 계수 (짧은 구간의 우회분)", 0.05),
          _num("field_min", "계기 → JB 최소 수평 길이", 5, "m", "같은 장비 옆이라 도면 거리가 0에 가까울 때"),
      ]},
     {"id": "len", "title": "길이 가정",
@@ -126,7 +126,7 @@ SCHEMA = [
          _num("len_field", "계기 → JB", 30, "m", "분기 케이블 평균 길이"),
          _num("len_trunk", "JB → 룸 (기본)", 200, "m", "랙을 타는 간선. 유닛별 값이 있으면 그 값"),
          _num("len_mcc", "전기실(IRP/MCC) → 룸", 50, "m", "PLOT PLAN이 들어오면 전기실과 룸 위치로 계산"),
-         _num("len_margin", "길이 여유율", 0.1, "", "단말·처짐·우회", 0.05, True),
+         _num("len_margin", "길이 여유율", 0.1, "", "단말 처리 · 처짐 · 우회분 (보통 10%)", 0.05, True),
          _num("len_round", "길이 올림 단위", 5, "m"),
          _txt("room_DCS", "DCS 도착 룸", "CCR"),
          _txt("room_ESD", "ESD 도착 룸", "CCR"),
@@ -187,6 +187,8 @@ def load(pdir: Path) -> dict:
     ok = lambda k, v: k in ITEMS and (ITEMS[k]["type"] != "select" or v in ITEMS[k]["options"])   # renamed options -> default
     saved = s.get("values") or {}
     legacy = {"id_style": ID_STYLES[1]} if f.exists() and saved and "id_style" not in saved and not s.get("new") else {}
+    if f.exists() and saved and "rack_refs_off" not in saved:       # v13.21: the old default stays for old projects
+        legacy["rack_refs_off"] = "REF-OB3"
     return {"values": {**DEFAULTS, **legacy, **{k: v for k, v in saved.items() if ok(k, v)}},
             "trunk": dict(s.get("trunk") or {}), "preset": s.get("preset", "")}
 
@@ -200,7 +202,7 @@ def set_value(s: dict, k: str, v):
     if not it:
         raise ValueError(f"알 수 없는 케이블 설정: {k}")
     if it.get("from_concept"):
-        raise ValueError(f"{it['name']}: 체크리스트 {it['from_concept']}에서 정합니다 (STEP 4 개념 체크리스트에서 바꿔 주세요)")
+        raise ValueError(f"{it['name']}: 체크리스트 {it['from_concept']}에서 정합니다 (STEP 3 개념 체크리스트에서 바꿔 주세요)")
     if it["type"] == "number":
         v = float(v)
         if v < 0:
