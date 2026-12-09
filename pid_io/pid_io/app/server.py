@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.19"                                      # pid_io version shown in handoff files
+VERSION = "v13.20"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -1060,6 +1060,7 @@ def plot_read(name: str):
     (d / "cache").mkdir(exist_ok=True)
     cj.write_text(json.dumps(pl, ensure_ascii=False), encoding="utf-8")
     (d / "cache" / "plot_50.png").unlink(missing_ok=True)
+    (d / "cache" / "plot_hi.png").unlink(missing_ok=True)
     return pl
 
 
@@ -1161,6 +1162,43 @@ def plot_png(name: str) -> Path:
         doc = fitz.open(d / "input" / meta(name)["files"]["plot"])
         doc[0].get_pixmap(dpi=50).save(f)
     return f
+
+
+HI_SIDE = 9000                                         # px, long side of the high-quality plot picture
+
+
+def plot_png_hi(name: str) -> Path:
+    """v13.20 그림 저장: the PLOT picture in high quality (about 200 dpi, long side up to HI_SIDE px).
+    Made together with plot_50.png while the PDF is readable; if the PDF is locked later, the 50 dpi one is used."""
+    d = pdir(name)
+    f = d / "cache" / "plot_hi.png"
+    if f.exists():
+        return f
+    try:
+        pf = d / "input" / meta(name)["files"]["plot"]
+        if protect.pdf_locked(pf):
+            return plot_png(name)
+        doc = fitz.open(pf)
+        w, h = doc[0].rect.width, doc[0].rect.height
+        dpi = max(50, min(200, int(HI_SIDE * 72 / max(w, h, 1))))
+        (d / "cache").mkdir(exist_ok=True)
+        doc[0].get_pixmap(dpi=dpi).save(f)
+        return f
+    except Exception:                                    # noqa: BLE001 - the screen picture is still fine
+        return plot_png(name)
+
+
+def save_capture(name: str, fn: str, data: bytes) -> dict:
+    """v13.20 그림 저장: keep the picture the screen made in output/captures as well (the browser also downloads it)."""
+    if not data.startswith(b"\x89PNG"):
+        raise ValueError("PNG 그림이 아닙니다")
+    fn = re.sub(r'[\\/:*?"<>|]', "_", fn or "").strip() or "PLOT.png"
+    if not fn.lower().endswith(".png"):
+        fn += ".png"
+    o = pdir(name) / "output" / "captures"
+    o.mkdir(parents=True, exist_ok=True)
+    (o / fn).write_bytes(data)
+    return {"path": str(o / fn), "file": fn}
 
 
 def plot_update(name: str, b: dict):
@@ -2860,9 +2898,11 @@ class H(BaseHTTPRequestHandler):
                 if kind in ("plot", "plotref"):           # v13.19: read now, while readable (the label may re-wrap it later)
                     if m["files"].get("plot"):
                         (d / "cache" / "plot_50.png").unlink(missing_ok=True)
+                        (d / "cache" / "plot_hi.png").unlink(missing_ok=True)
                         try:
                             plot_read(name)
                             plot_png(name)
+                            plot_png_hi(name)                # v13.20: high quality too, while readable
                         except protect.Protected:
                             pass                         # the other plot file is the locked one: its own message comes on the screen
                 if kind == "pdf":
@@ -3192,6 +3232,10 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, cable_view(name))
             if act == "plot_png":
                 return self._send(200, plot_png(name).read_bytes(), "image/png", {"Cache-Control": "no-cache"})
+            if act == "plot_png_hi":
+                return self._send(200, plot_png_hi(name).read_bytes(), "image/png", {"Cache-Control": "no-cache"})
+            if act == "capture_png" and method == "POST":
+                return self._send(200, save_capture(name, (q.get("f") or [""])[0], self._body()))
             if act == "cable_export" and method == "POST":
                 with CALC:
                     return self._send(200, cable_export(name))

@@ -350,6 +350,70 @@ function addFolderBtn() { const h = document.querySelector("#main .head"); if (!
   b.onclick = () => openFolder(f[0]); h.appendChild(b); }
 new MutationObserver(addFolderBtn).observe(document.getElementById("main"), {childList:true});
 
+/* v13.20 🖼 그림 저장 - PLOT 도면(고화질) + 지금 화면에 그려진 표시(JB · 트레이 · UG · 서포트 · 라벨)를 PNG 한 장으로.
+   브라우저로 내려받고, 프로젝트 output\captures 에도 남긴다. 도면은 서버의 고화질 그림(plot_png_hi)을 쓴다. */
+const PLOT_WRAPS = ["#plwrap", "#jbwrap", "#trwrap", "#spwrap"];
+function plotWrap() { for (const q of PLOT_WRAPS) { const w = document.querySelector("#main " + q); if (w && w.offsetParent) return w; } return null; }
+function loadImg(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("그림을 불러오지 못했습니다")); im.src = src; }); }
+async function savePlotPng(btn) {
+  const wrap = plotWrap(), svg = wrap && wrap.querySelector("svg");
+  if (!wrap || !svg) return toast("도면이 보이는 화면(탭)에서 눌러 주세요", true);
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "그림 만드는 중…";
+  try {
+    const bg = await loadImg(URL.createObjectURL(await (await fetch(`/api/${P("plot_png_hi")}?t=${Date.now()}`)).blob()));
+    const Wi = bg.naturalWidth, Hi = bg.naturalHeight;
+    // 화면의 표시(SVG)를 도면과 같은 크기로 다시 그림 (선 · 글자 크기는 도면 비율 그대로)
+    const c = svg.cloneNode(true);
+    c.removeAttribute("style"); c.removeAttribute("id");
+    c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    c.setAttribute("width", Wi); c.setAttribute("height", Hi);
+    c.setAttribute("preserveAspectRatio", "none");
+    c.setAttribute("font-family", getComputedStyle(document.body).fontFamily);
+    c.querySelectorAll("title").forEach(t => t.remove());
+    const su = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], {type:"image/svg+xml;charset=utf-8"}));
+    const ov = await loadImg(su); URL.revokeObjectURL(su); URL.revokeObjectURL(bg.src);
+    // 아래 제목 줄: 프로젝트 · STEP · 화면 · 날짜 + 그 화면의 범례
+    const head = document.querySelector("#main .head"), eb = head && head.querySelector(".eyebrow"), h1 = head && head.querySelector("h1");
+    const tab = document.querySelector("#main .panel .tabs a.on");
+    const step = [eb && eb.textContent.trim(), h1 && h1.textContent.trim(), tab && tab.textContent.replace(/\s*\d[\d,]*\s*$/, "").trim()].filter(Boolean).join(" · ");
+    const now = new Date(), z = n => String(n).padStart(2, "0");
+    const ymd = `${now.getFullYear()}${z(now.getMonth()+1)}${z(now.getDate())}`, hm = `${z(now.getHours())}${z(now.getMinutes())}`;
+    const lg = [...(document.querySelector("#main .legend") ? document.querySelector("#main .legend").querySelectorAll("span") : [])]
+      .map(sp => { const i = sp.querySelector("i"); return [i ? getComputedStyle(i).backgroundColor : null, sp.textContent.trim()]; }).filter(x => x[1]);
+    const u = Math.max(1, Wi / 1400), bar = Math.round(46 * u);
+    const cv = document.createElement("canvas"); cv.width = Wi; cv.height = Hi + bar;
+    const g = cv.getContext("2d"), font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(bg, 0, 0, Wi, Hi); g.drawImage(ov, 0, 0, Wi, Hi);
+    g.fillStyle = "#f4f6f8"; g.fillRect(0, Hi, Wi, bar); g.fillStyle = "#c9d1d9"; g.fillRect(0, Hi, Wi, Math.max(1, u));
+    g.textBaseline = "middle"; const y = Hi + bar / 2;
+    g.font = `700 ${Math.round(16*u)}px ${font}`; g.fillStyle = "#1b2733";
+    const t1 = `${S.project}  ·  ${step}`; g.fillText(t1, 14*u, y); let x = 14*u + g.measureText(t1).width + 24*u;
+    g.font = `${Math.round(13*u)}px ${font}`;
+    for (const [col, lab] of lg) { if (col) { g.fillStyle = col; g.fillRect(x, y - 6*u, 12*u, 12*u); x += 17*u; }
+      g.fillStyle = "#3b4754"; g.fillText(lab, x, y); x += g.measureText(lab).width + 16*u; }
+    const t2 = `${now.getFullYear()}-${z(now.getMonth()+1)}-${z(now.getDate())} ${z(now.getHours())}:${z(now.getMinutes())}`;
+    g.fillStyle = "#6b7682"; g.textAlign = "right"; g.fillText(t2, Wi - 14*u, y);
+    const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+    if (!blob) throw new Error("그림이 너무 커서 만들지 못했습니다");
+    const fn = `${S.project}_${step.replace(/\s*·\s*/g, "_").replace(/[\\/:*?"<>|\s]+/g, "")}_${ymd}_${hm}.png`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    let where = "";
+    try { const r = await (await fetch(`/api/${P("capture_png")}?f=${encodeURIComponent(fn)}`, {method:"POST", body:blob})).json(); if (r.path) where = ` · 사본: ${r.path}`; } catch(e) {}
+    toast(`그림을 저장했습니다 (${Wi}×${Hi + bar}) ${fn}${where}`);
+  } catch(e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+function addPicBtn() { const m = document.getElementById("main"), w = plotWrap(), b0 = m.querySelector(".picbtn");
+  if (!w) { if (b0) b0.remove(); return; }
+  if (b0) return;
+  const mk = m.querySelector("#ckmk, #jbmk, #trmk, #spmk"); if (!mk) return;
+  const b = document.createElement("button"); b.className = "btn line picbtn"; b.textContent = "🖼 그림 저장";
+  b.title = "PLOT 도면(고화질) + 지금 보이는 표시를 PNG 한 장으로 저장 (내려받기 + 출력 captures 폴더)";
+  b.onclick = () => savePlotPng(b); mk.parentElement.insertBefore(b, mk.nextSibling); }
+new MutationObserver(addPicBtn).observe(document.getElementById("main"), {childList:true, subtree:true});
+
 async function loadState() { if (S.project) S.state = await api(P("")); navState(); }
 
 async function render() {
@@ -2217,7 +2281,7 @@ async function renderSupport(m) {
         <p class="xnote">■ 서포트(포스트, 검은 테두리 = 앵커), ● 클램프·브래킷, ✕ 익스펜션 스플라이스, 노란 원 = 질문.<br>
         <b>NEMA VE 2</b>: ${esc(V.sp_fit)}. 피팅 끝에서 ${V.sp_fit_d} mm 안에 서포트, 꺾임점 자체엔 없음.<br>
         <b>랙 위</b>: 1단이면 랙 빔마다 클램프만, 단을 쌓으면 T 서포트.</p></div>
-      <div class="viewer" style="flex:1;height:calc(100vh - 260px)"><div style="position:relative;width:100%;max-width:${Math.round(d.plot.size[0]*50/72)*2}px"><img src="/api/${P("plot_png")}?v=${encodeURIComponent(d.plot.file)}" style="width:100%;display:block">${supOverlay(d)}</div></div></div>`;
+      <div class="viewer" style="flex:1;height:calc(100vh - 260px)"><div style="position:relative;width:100%;max-width:${Math.round(d.plot.size[0]*50/72)*2}px" id="spwrap"><img src="/api/${P("plot_png")}?v=${encodeURIComponent(d.plot.file)}" style="width:100%;display:block">${supOverlay(d)}</div></div></div>`;
   else if (SPM.tab === NT+2) body = supCards(d);
   else if (SPM.tab === NT+1) body = `<p class="xnote" style="margin-top:10px">서포트 설계 가정 체크리스트입니다. 엑셀 Support_Checklist 시트에도 들어갑니다.</p>
     <table class="mini"><tr><th>No</th><th>구분</th><th>항목</th><th>적용값</th><th>기본값</th><th>설명</th></tr>
