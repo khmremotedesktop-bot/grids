@@ -194,6 +194,16 @@ div:has(> .side) > div:first-child{min-width:560px}
 body:not(.expert) .xp{display:none !important}
 .tblbox{max-height:460px;overflow:auto;border:1px solid var(--line-l);border-radius:6px}
 .tblbox table th{position:sticky;top:0;background:#fff;z-index:1}
+.vcr{border:1px solid var(--line,#dde3e8);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.vch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}.vch b{font-size:15px}.vch span{color:#6b7682;font-size:12.5px}
+.vcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.vcc{border:1.5px solid #dde3e8;border-radius:9px;padding:9px 9px 7px;position:relative;background:#fff;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.vcc:hover{transform:translateY(-4px);box-shadow:0 8px 18px rgba(20,40,60,.14)}
+.vcc.on{border:2.5px solid #2c7fc0;background:#f3f8fd;cursor:default}
+.vcc .t{font-weight:700;font-size:13.5px;padding-right:52px}.vcc .s{font-size:11.5px;color:#6b7682;margin:2px 0 4px;min-height:30px}
+.vcb{position:absolute;top:8px;right:8px;background:#2c7fc0;color:#fff;font-size:11px;padding:1px 7px;border-radius:9px}
+.vio{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.vio i{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:5px;background:#eef1f4}
+.vio .AI{background:#dff0e6}.vio .AO{background:#e4effa}.vio .DI{background:#fff1d6}.vio .DO{background:#fde3e1}.vio .CM{background:#ece6fa}.vio .PW{background:#f1f1f1;color:#777}
 </style>
 </head>
 <body>
@@ -1188,6 +1198,83 @@ function extraFor(it) {
   if (it.id === "D01") return typicalBlock(String(it.value), "모터");
   return "";
 }
+/* v13.24 밸브 · 패키지 Typical 카드: 체크리스트 항목 몇 개를 카드 하나로 묶어 고른다. 카드를 누르면 그 항목 값들이 한꺼번에 바뀐다.
+   그림 = 현장 → JB → 시스템 배선, 숫자 = 1대당 IO. 카드에 없는 조합은 아래 항목에서 직접 정한다. */
+const VC_COL = {AI:"#15ad60",AO:"#2c7fc0",DI:"#d99100",DO:"#d1335d",CM:"#7e66cb",PW:"#999"};
+const MOV_V = ["직접 하드와이어","통신 루프","통신+ESD 하드와이어"];
+const VC_ROWS = {
+ F: [{k:"cv", name:"제어밸브 (FV · LV · PV · TV · HV · PDV)", sub:"F01 ~ F03을 카드 하나로", kind:"cv", cards:[
+   {t:"CV-1 포지셔너만", s:"AO 1점. 상태는 DCS 출력값으로 확인", set:{F01:"OFF",F02:"OFF",F03:"OFF"}, l:[["AO 포지셔너","AO","DCS"]]},
+   {t:"CV-2 + 리밋스위치", s:"열림 · 닫힘 확인 (기본값)", set:{F01:"ON",F02:"OFF",F03:"OFF"}, l:[["AO 포지셔너","AO","DCS"],["DI 열림 LSO","DI","DCS"],["DI 닫힘 LSC","DI","DCS"]]},
+   {t:"CV-3 + 위치 피드백", s:"리밋스위치 대신 위치 AI (스마트 포지셔너)", set:{F01:"OFF",F02:"ON",F03:"OFF"}, l:[["AO 포지셔너","AO","DCS"],["AI 위치 ZT","AI","DCS"]]},
+   {t:"CV-4 + ESD 트립", s:"ESD가 솔레노이드로 강제 차단", set:{F01:"ON",F02:"OFF",F03:"ON"}, l:[["AO 포지셔너","AO","DCS"],["DI 열림 LSO","DI","DCS"],["DI 닫힘 LSC","DI","DCS"],["DO 트립 SOV","DO","ESD"]]}]}],
+ E: [{k:"xv", name:"On/Off 밸브 (XV · SDV · BDV · UV)", sub:"E01 ~ E03을 카드 하나로 · 솔레노이드는 밸브에 따라 DCS 또는 ESD · 리밋스위치 연결은 E04", kind:"xv", cards:[
+   {t:"XV-1 솔레노이드 + 리밋 2", s:"가장 흔한 구성 (기본값)", set:{E01:"2 (Open/Close)",E02:"단일",E03:"OFF"}, l:[["DO 솔레노이드","DO","SYS"],["DI 열림 LSO","DI","@E04"],["DI 닫힘 LSC","DI","@E04"]]},
+   {t:"XV-2 닫힘 리밋만", s:"BDV · 단순 차단", set:{E01:"1 (Close만)",E02:"단일",E03:"OFF"}, l:[["DO 솔레노이드","DO","SYS"],["DI 닫힘 LSC","DI","@E04"]]},
+   {t:"XV-3 이중 솔레노이드", s:"솔레노이드 2개 (1oo2 · 오작동 방지)", set:{E01:"2 (Open/Close)",E02:"이중(Double)",E03:"OFF"}, l:[["DO 솔레노이드 1","DO","SYS"],["DO 솔레노이드 2","DO","SYS"],["DI 열림 LSO","DI","@E04"],["DI 닫힘 LSC","DI","@E04"]]},
+   {t:"XV-4 + PST", s:"SIL 밸브 부분 행정 시험 (ESD 밸브만)", set:{E01:"2 (Open/Close)",E02:"단일",E03:"ON"}, l:[["DO 솔레노이드","DO","SYS"],["DO PST","DO","ESD"],["DI 열림 LSO","DI","@E04"],["DI 닫힘 LSC","DI","@E04"]]}]},
+  {k:"mov", name:"MOV (전동 밸브)", sub:"E06 · 동력 440 V는 MCC → 액추에이터 (전기 범위, 우리 물량 아님). 고르는 건 제어 신호를 어디로 받나", kind:"mov", cards:[
+   {t:"MOV-1 액추에이터 직결", s:"통합형 액추에이터. DCS ↔ 액추에이터 하드와이어", set:{E06:MOV_V[0]}, l:[["DO 열기","DO","DCS"],["DO 닫기","DO","DCS"],["DI 열림","DI","DCS"],["DI 닫힘","DI","DCS"],["DI 고장","DI","DCS"],["DI 원격","DI","DCS"],["440V 동력 (전기)","PW","MCC"]]},
+   {t:"MOV-2 통신 루프", s:"Modbus · Profibus 루프에 여러 대. 하드와이어 없음", set:{E06:MOV_V[1]}, l:[["통신 루프","CM","DCS"],["440V 동력 (전기)","PW","MCC"]]},
+   {t:"MOV-3 통신 + ESD 하드와이어", s:"평소는 통신, 비상 닫힘만 ESD 직결", set:{E06:MOV_V[2]}, l:[["통신 루프","CM","DCS"],["DO ESD 닫기","DO","ESD"],["440V 동력 (전기)","PW","MCC"]]}]}],
+ C: [{k:"pkg", name:"패키지 연결 방식 (C01 기본값)", sub:"패키지마다 따로 고른 것은 아래 C01 표가 우선 · 하드와이어 점수는 C05 ~ C08", kind:"pkg", cards:[
+   {t:"PKG-1 전부 하드와이어", s:"벤더 PLC 없음. 경계 안 계기도 하나씩 IO로 셈 + 운전 · Trip 신호", set:{C01:"전부 하드와이어"}, typ:"PKG-HARDWIRED"},
+   {t:"PKG-2 혼합 (기본값)", s:"ESD · 주요 상태는 하드와이어 + 나머지는 통신", set:{C01:"혼합"}, typ:"PKG-HYBRID"},
+   {t:"PKG-3 벤더 PLC + 통신", s:"신호를 전부 통신으로. 하드와이어 없음", set:{C01:"벤더PLC+통신"}, typ:"PKG-COMM"}]}]};
+function vcVals() { const o = {}; for (const g of (S.concept && S.concept.groups) || []) for (const it of g.items) o[it.id] = it.value; return o; }
+function vcRow(k) { for (const rs of Object.values(VC_ROWS)) for (const r of rs) if (r.k === k) return r; return null; }
+function vcPick(r, V) { return r.cards.findIndex(c => Object.entries(c.set).every(([id, v]) => String(V[id]) === v)); }
+function vcLines(r, c, V) {
+  if (!c.typ) return c.l.map(([lab, io, t]) => [lab, io, t === "@E04" ? String(V.E04 || "DCS") : t]);
+  const pts = ((S.concept.typicals || {})[c.typ] || []).filter(p => p.qty > 0 && (!/C04/.test(p.cond) || p.active));
+  const sh = d => d.replace(/\s*\(.*\)$/, "").replace("ESD Trip Command", "ESD Trip 명령").replace("ESD Trip Status", "ESD Trip 상태")
+    .replace("Running / Fault / Common Alarm", "운전 · 고장 · 경보").replace("Start / Permissive", "기동 · 허가").replace("패키지 통신 포트", "포트");
+  return pts.map(p => [`${p.io === "COMM" ? "통신" : p.io} ${sh(p.desc)}${p.qty > 1 ? " ×" + p.qty : ""}`, p.io === "COMM" ? "CM" : p.io, p.system, p.qty]);
+}
+function vcSvg(kind, lines) {
+  const W = 360, H = 168, sw = 'stroke="#333" stroke-width="1.6"';
+  const pw = lines.filter(x => x[1] === "PW"); lines = lines.filter(x => x[1] !== "PW");
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`, x = 34, y = 128;
+  if (kind === "pkg") s += `<rect x="6" y="36" width="62" height="84" rx="6" fill="#fff7ec" stroke="#7a8691"/><text x="37" y="74" font-size="12" text-anchor="middle" font-weight="700">벤더</text><text x="37" y="90" font-size="12" text-anchor="middle" font-weight="700">PLC</text>`;
+  else { s += `<path d="M${x-16},${y-10} L${x+16},${y+10} L${x+16},${y-10} L${x-16},${y+10} Z" fill="#fff" ${sw}/><line x1="${x}" y1="${y}" x2="${x}" y2="${y-22}" ${sw}/><line x1="${x-30}" y1="${y}" x2="${x-16}" y2="${y}" ${sw}/><line x1="${x+16}" y1="${y}" x2="${x+30}" y2="${y}" ${sw}/>`;
+    if (kind === "cv") s += `<path d="M${x-13},${y-22} A13 11 0 0 1 ${x+13},${y-22} Z" fill="#fff" ${sw}/>`;
+    if (kind === "xv") s += `<rect x="${x-11}" y="${y-41}" width="22" height="19" fill="#fff" ${sw}/><text x="${x}" y="${y-27}" font-size="10" text-anchor="middle">S</text>`;
+    if (kind === "mov") s += `<circle cx="${x}" cy="${y-33}" r="11" fill="#fff" ${sw}/><text x="${x}" y="${y-29}" font-size="11" text-anchor="middle" font-weight="700">M</text>`; }
+  const order = ["DCS","SYS","ESD","MCC"], used = order.filter(t => lines.some(l => l[2] === t) || (t === "MCC" && pw.length));
+  const name = {DCS:"DCS", ESD:"ESD", SYS:"DCS/ESD", MCC:"MCC"}, fill = {DCS:"#e9f1fa", ESD:"#fbe9ec", SYS:"#eef0f8", MCC:"#f1ece4"};
+  const tg = {}; used.forEach((t, i) => { tg[t] = 10 + i * (used.length > 2 ? 48 : 56);
+    s += `<rect x="282" y="${tg[t]}" width="72" height="36" rx="5" fill="${fill[t]}" stroke="#7a8691"/><text x="318" y="${tg[t]+22}" font-size="12" text-anchor="middle" font-weight="700">${name[t]}</text>`; });
+  const via = kind !== "pkg", jx = 168, vx = 262;
+  if (via && lines.length) s += `<rect x="${jx}" y="18" width="38" height="100" rx="5" fill="#fff7ec" stroke="#7a8691"/><text x="${jx+19}" y="72" font-size="12" text-anchor="middle" font-weight="700">JB</text>`;
+  const n = lines.length, gap = n > 1 ? Math.min(17, 96 / (n - 1)) : 0;
+  lines.forEach(([lab, io, t], i) => {
+    const y0 = 68 - (n - 1) * gap / 2 + i * gap, y1 = tg[t] + 18 + ((i % 3) - 1) * 6, col = VC_COL[io] || "#555", dash = io === "CM" ? 'stroke-dasharray="5 3"' : "";
+    const x0 = kind === "pkg" ? 68 : 52, v = vx - (i % 4) * 4;
+    s += via ? `<polyline points="${x0},${y0} ${jx},${y0}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/><polyline points="${jx+38},${y0} ${v},${y0} ${v},${y1} 282,${y1}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/>`
+             : `<polyline points="${x0},${y0} ${v},${y0} ${v},${y1} 282,${y1}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/>`;
+    s += `<text x="${x0 + 4}" y="${y0-3}" font-size="${n > 5 ? 10 : 11}" fill="${col}" font-weight="600">${esc(lab)}</text>`; });
+  if (pw.length && tg.MCC !== undefined) s += `<polyline points="45,138 45,160 ${vx+8},160 ${vx+8},${tg.MCC+30} 282,${tg.MCC+30}" fill="none" stroke="#999" stroke-width="1.8" stroke-dasharray="2 3"/><text x="70" y="155" font-size="10.5" fill="#888">440V 동력 (전기 범위 · 물량 제외)</text>`;
+  return s + "</svg>";
+}
+function vcBlock(gid) {
+  const rows = VC_ROWS[gid]; if (!rows) return "";
+  const V = vcVals();
+  return rows.map(r => { const pick = vcPick(r, V);
+    const cards = r.cards.map((c, i) => { const L = vcLines(r, c, V), n = {};
+      L.forEach(([, io, t, q]) => { if (io === "PW") return; const k = (io === "CM" ? "통신" : io) + (t === "ESD" ? "·ESD" : ""); n[k] = (n[k] || 0) + (q || 1); });
+      const chips = Object.entries(n).map(([k, v]) => `<i class="${k.startsWith("통신") ? "CM" : k.slice(0,2)}">${esc(k)} ${v}</i>`).join("") + (L.some(l => l[1] === "PW") ? `<i class="PW">동력(전기)</i>` : "");
+      return `<div class="vcc ${i === pick ? "on" : ""}" data-vc="${r.k}|${i}" title="누르면 ${esc(Object.entries(c.set).map(([a, b]) => a + "=" + b).join(", "))}">${i === pick ? '<span class="vcb">선택됨</span>' : ""}
+        <div class="t">${esc(c.t)}</div><div class="s">${esc(c.s)}</div>${vcSvg(r.kind, L)}<div class="vio">${chips || "<i>IO 없음</i>"}</div></div>`; }).join("");
+    return `<div class="vcr"><div class="vch"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span>${pick < 0 ? `<span class="chip y">카드에 없는 조합 - 아래 항목 값대로 계산</span>` : ""}</div><div class="vcg">${cards}</div></div>`; }).join("")
+    + `<p class="def" style="margin:2px 0 14px">카드 = 이 종류 밸브 전체에 적용. 1대당 IO 기준. 특정 밸브만 다르게 하려면 STEP 4 검토에서 그 밸브만 바꾸기.</p>`;
+}
+function vcBind(m) {
+  m.querySelectorAll("[data-vc]").forEach(el => el.onclick = async () => {
+    const [k, i] = el.dataset.vc.split("|"), c = vcRow(k).cards[+i];
+    if (el.classList.contains("on")) return;
+    try { S.concept = await post(P("concept"), {set:c.set}); await refreshSummary(); if (S.screen === "concept") renderConcept($("#main")); toast(`${c.t} 적용`); }
+    catch (e) { toast(e.message, true); } });
+}
 /* v13.21 STEP 3 첫 화면 '설계 기준 한눈에': STEP 3 · 6 · 7 · 8 · 9에 흩어진 설정을 분야 12칸으로 모아 핵심 값만.
    칸에 마우스를 올리면 떠오르고, 누르면 그 설정이 있는 STEP · 탭으로 간다. 계산 · 저장 위치는 그대로. */
 const BH = {k:null, kp:null, err:""};
@@ -1198,8 +1285,8 @@ const BH_CARDS = [
   {t:"도면 읽기", c:"#5b6773", w:"STEP 3 · B", g:["B"], to:["c","B"], r:[["c","B01","동일 트레인 노트"],["c","B04","HOLD 계기"],["c","B05","Future · Spare 계기"],["c","B10","같은 태그가 여러 시트에"]]}]],
  ["② Typical (계기 1개 · 장비 1대당 IO)", [
   {t:"계기 · 신호", c:"#15ad60", w:"STEP 3 · G", g:["G"], to:["c","G"], r:[["c","G01","전송기 신호"],["c","G02","SIS 전송기"],["c","G05","온도"],["c","G03","분석기 Fault DI"]]},
-  {t:"밸브", c:"#d1335d", w:"STEP 3 · E · F", g:["E","F"], to:["c","E"], r:[["c","E01","On/Off 리밋스위치"],["c","E02","On/Off 솔레노이드"],["c","E04","ESD 밸브 리밋 연결"],["c","F01","제어밸브 리밋스위치"],["x","MOV","추가 예정"]]},
-  {t:"장비 · 패키지", c:"#d99100", w:"STEP 3 · C · D", g:["C","D"], to:["c","C"], r:[["c","D01","LV 모터"],["c","C01","패키지 연결"],["c","C02","패키지 통신"],["c","C03","통신 매체"],["x","F&G 개략","추가 예정"]]}]],
+  {t:"밸브", c:"#d1335d", w:"STEP 3 · E · F", g:["E","F"], to:["c","E"], r:[["v","cv","제어밸브"],["v","xv","On/Off 밸브"],["v","mov","MOV"],["c","E04","ESD 밸브 리밋 연결"]]},
+  {t:"장비 · 패키지", c:"#d99100", w:"STEP 3 · C · D", g:["C","D"], to:["c","C"], r:[["c","D01","LV 모터"],["v","pkg","패키지 연결"],["c","C02","패키지 통신"],["c","C03","통신 매체"],["x","F&G 개략","추가 예정"]]}]],
  ["③ 케이블 · JB · 트레이 · 서포트 (STEP 6~9)", [
   {t:"케이블 · 길이", c:"#2c7fc0", w:"STEP 6", kg:"schema", to:["k","cable"], r:[["k","AI_sq","분기 케이블 굵기 (SQ)"],["k","multi_sq","멀티 케이블 굵기 (SQ)"],["k","seg_system","시스템 분리"],["k","is_rule","IS / Non-IS"],["k","len_margin","길이 여유"]]},
   {t:"JB · 트레이", c:"#f08a24", w:"STEP 7 · 8", kg:"jb_schema,tray_schema", to:["k","jb"], r:[["k","jb_sizes","JB 크기 (P)"],["k","jb_place","JB 배치"],["k","jb_ex","JB 방폭"],["k","tray_fill","트레이 Fill ratio"],["k","sep_comm","통신 케이블 별도 트레이"]]},
@@ -1239,13 +1326,15 @@ async function renderBasisHome(m) {
     const n = ids.filter(id => bhChg(I[id])).length;
     const rows = cd.r.map(([src, id, lab]) => {
       if (src === "x") return `<div class="bhr"><span class="k">${esc(id)}</span><span class="v soon">${esc(lab)}</span></div>`;
+      if (src === "v") { const r = vcRow(id), V = vcVals(), i = vcPick(r, V), c = r.cards[i];
+        return `<div class="bhr ${i !== vcPick(r, Object.fromEntries(Object.entries(I).map(([a, b]) => [a, b.d])))?"y":""}"><span class="k">${esc(lab)}</span><span class="v">${esc(c ? c.t.replace(/^(\S+) /, "$1 · ").replace(/\s*\(기본값\)$/, "") : "직접 조합")}</span></div>`; }
       if (src === "k" && wait) return `<div class="bhr"><span class="k">${esc(lab)}</span><span class="v mute">${BH.err ? "STEP 5 인덱스 뒤" : "불러오는 중…"}</span></div>`;
       if (src === "m") { if (wait && !I[id[0]]) return `<div class="bhr"><span class="k">${esc(lab)}</span><span class="v mute">${BH.err ? "STEP 5 인덱스 뒤" : "불러오는 중…"}</span></div>`;
         const vs = id.map(i => bhFmt(I[i])), ch = id.some(i => bhChg(I[i]));
         return `<div class="bhr ${ch?"y":""}"><span class="k">${esc(lab)}</span><span class="v">${esc(vs.every(v => v === vs[0]) ? vs[0] : vs.join(" · "))}</span></div>`; }
       const x = I[id];
       return `<div class="bhr ${bhChg(x)?"y":""}"><span class="k">${esc(lab)}</span><span class="v">${esc(bhFmt(x))}</span></div>`; }).join("");
-    const shown = new Set(cd.r.flatMap(([src, id]) => Array.isArray(id) ? id : [id]));
+    const shown = new Set(cd.r.flatMap(([src, id]) => src === "v" ? vcRow(id).cards.flatMap(c => Object.keys(c.set)) : Array.isArray(id) ? id : [id]));
     const other = ids.filter(id => bhChg(I[id]) && !shown.has(id));
     const more = other.length ? `<div class="bhr y more"><span class="k">그 밖에 바꾼 것</span><span class="v">${other.slice(0,3).map(id => esc(`${I[id].nm} ${bhFmt(I[id])}`)).join("<br>")}${other.length>3?` 외 ${other.length-3}`:""}</span></div>` : "";
     return `<div class="bhc" style="--c:${cd.c}" data-bh="${ci}"><div class="bhh"><b>${esc(cd.t)}</b>${n?`<span class="bhn">바꿈 ${n}</span>`:""}<span class="w">${esc(cd.w)}</span></div>${rows}${more}<div class="go">설정 열기 →</div></div>`; };
@@ -1294,7 +1383,7 @@ async function renderConcept(m) {
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0" class="panel">
       <div class="tabs"><a data-i="-1">← 한눈에</a>${tabs.join("")}</div>
-      <div>${body}</div>
+      <div>${vcBlock(g.title[0])}${body}</div>
       <div class="pager">${prev?`<button class="btn line" id="tprev">← ${esc(short(prev))}</button>`:"<span></span>"}
         <span class="def">${S.tab+1} / ${G.length}</span>
         ${next?`<button class="btn" id="tnext">${esc(short(next))} →</button>`:`<button class="btn" id="tnext2">검토로 →</button>`}</div>
@@ -1316,7 +1405,7 @@ async function renderConcept(m) {
   m.querySelectorAll("[data-alw]").forEach(el => el.onchange = () => { const a = {}; m.querySelectorAll("[data-alw]").forEach(x => a[x.dataset.alw] = +x.value||0); setDecision({allowance:a}); });
   m.querySelectorAll("[data-note]").forEach(b => b.onclick = () => { const [pg,q,dwg] = b.dataset.note.split("|");
     showBig(`/api/${P(`note?page=${pg}&q=${q}`)}`, `${dwg} (p${pg}) · 노란 칸: 해당 노트 문구`); });
-  bindSide();
+  bindSide(); vcBind(m);
   $("#reset").onclick = async () => { if (!confirm("모든 항목을 기본값으로 되돌릴까요?")) return; S.concept = await post(P("concept"), {reset:true}); await refreshSummary(); if (S.screen==="concept") renderConcept(m); };
   $("#tor").onclick = () => go("review");
 }
