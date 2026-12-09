@@ -115,6 +115,17 @@ details summary::marker{color:var(--green)}
 .prog{height:6px;background:#e3e3e3;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--green);transition:width .3s}
 /* checklist */
+.bhbar{display:flex;gap:10px;margin:2px 0 6px;font-size:12.5px}.bhbar span{background:#fff;border:1px solid var(--line-l);border-radius:16px;padding:3px 12px}
+.bhs{font-size:13px;font-weight:700;color:var(--sub);margin:16px 0 8px}
+.bhg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bhc{background:#fff;border:1px solid var(--line-l);border-top:4px solid var(--c);border-radius:10px;padding:12px 14px;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+.bhc:hover{transform:translateY(-5px);box-shadow:0 10px 22px rgba(20,40,60,.14)}
+.bhh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bhh b{font-size:15px}.bhh .w{margin-left:auto;font-size:11.5px;color:var(--mute)}
+.bhn{background:var(--chg);color:#8a6000;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700}
+.bhr{display:flex;gap:10px;font-size:12.5px;padding:3px 2px;border-bottom:1px dashed #eef1f4}.bhr:last-of-type{border-bottom:0}
+.bhr .k{color:#3b4754;flex:1;white-space:nowrap}.bhr.more .k{flex:none}.bhr.more .v{font-size:11.5px;font-weight:500;line-height:1.5}.bhr .v{font-weight:600;text-align:right}.bhr.y{background:var(--chg)}.bhr .v.soon{color:var(--mute);font-weight:400}.bhr .v.mute{color:var(--mute);font-weight:400}
+.bhc .go{font-size:11.5px;color:#2c7fc0;margin-top:6px}
+@media (max-width:1100px){.bhg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tabs{display:flex;gap:0;border-bottom:1px solid #111;margin-bottom:0;flex-wrap:wrap}
 .tabs a{padding:10px 14px;cursor:pointer;color:var(--sub);text-decoration:none;font-size:13.5px;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs a.on{color:var(--ink);font-weight:700;border-bottom-color:var(--green)}
@@ -318,7 +329,7 @@ const post = (path, data) => api(path, {method:"POST", headers:{"Content-Type":"
 const P = p => `p/${encodeURIComponent(S.project)}/${p}`;
 function toast(msg, err) { const t=$("#toast"); t.textContent=msg; t.className="toast"+(err?" err":""); t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", err?6000:2500); }
 
-function go(screen) { S.tok++; S.screen = screen; if (["cable","jb","tray","support","twin"].includes(screen)) CK.data = null; $("#main").className = ""; render(); }
+function go(screen) { S.tok++; if (screen === "concept" && S.screen !== "concept") { S.tab = -1; BH.kp = null; } S.screen = screen; if (["cable","jb","tray","support","twin"].includes(screen)) CK.data = null; $("#main").className = ""; render(); }
 document.querySelectorAll("#nav .st").forEach(el => el.onclick = () => go(el.dataset.s));
 
 function navState() {
@@ -1171,12 +1182,90 @@ function extraFor(it) {
   if (it.id === "D01") return typicalBlock(String(it.value), "모터");
   return "";
 }
+/* v13.21 STEP 3 첫 화면 '설계 기준 한눈에': STEP 3 · 6 · 7 · 8 · 9에 흩어진 설정을 분야 12칸으로 모아 핵심 값만.
+   칸에 마우스를 올리면 떠오르고, 누르면 그 설정이 있는 STEP · 탭으로 간다. 계산 · 저장 위치는 그대로. */
+const BH = {k:null, kp:null, err:""};
+const BH_CARDS = [
+ ["① 범위 · 시스템", [
+  {t:"시스템 · 범위", c:"#2c7fc0", w:"STEP 3 · A", g:["A"], to:["c","A"], r:[["c","A01","ESD (SIS)"],["c","A02","F&G 별도"],["c","A03","벤더 PLC 내부 IO 포함"],["c","A05","DCS 소프트 태그 시트"]]},
+  {t:"타부서 인터페이스", c:"#7e66cb", w:"STEP 3 · A / STEP 6", ids:["A04","mcc_from","mcc_mode"], to:["c","A"], r:[["c","A04","전기: MCC 신호"],["k","mcc_from","전기: MCC 신호 출발점"],["k","mcc_mode","전기: MCC 케이블"],["x","UPS · 충전기 · HVAC · 소방 알람","추가 예정"]]},
+  {t:"도면 읽기", c:"#5b6773", w:"STEP 3 · B", g:["B"], to:["c","B"], r:[["c","B01","트레인 반복 노트"],["c","B04","HOLD 계기"],["c","B05","Future · Spare 계기"],["c","B10","같은 태그가 여러 시트에"]]}]],
+ ["② Typical (계기 1개 · 장비 1대당 IO)", [
+  {t:"계기 · 신호", c:"#15ad60", w:"STEP 3 · G", g:["G"], to:["c","G"], r:[["c","G01","전송기 신호"],["c","G02","SIS 전송기"],["c","G05","온도"],["c","G03","분석기 Fault DI"]]},
+  {t:"밸브", c:"#d1335d", w:"STEP 3 · E · F", g:["E","F"], to:["c","E"], r:[["c","E01","On/Off 리밋스위치"],["c","E02","On/Off 솔레노이드"],["c","E04","ESD 밸브 리밋 연결"],["c","F01","제어밸브 리밋스위치"],["x","MOV","추가 예정"]]},
+  {t:"장비 · 패키지", c:"#d99100", w:"STEP 3 · C · D", g:["C","D"], to:["c","C"], r:[["c","D01","LV 모터"],["c","C01","패키지 연결"],["c","C02","패키지 통신"],["c","C03","통신 매체"],["x","F&G 개략","추가 예정"]]}]],
+ ["③ 케이블 · JB · 트레이 · 서포트 (STEP 6~9)", [
+  {t:"케이블 · 길이", c:"#2c7fc0", w:"STEP 6", kg:"schema", to:["k","cable"], r:[["k","AI_sq","분기 케이블 굵기 (SQ)"],["k","multi_sq","멀티 케이블 굵기 (SQ)"],["k","seg_system","시스템 분리"],["k","is_rule","IS / Non-IS"],["k","len_margin","길이 여유"]]},
+  {t:"JB · 트레이", c:"#f08a24", w:"STEP 7 · 8", kg:"jb_schema,tray_schema", to:["k","jb"], r:[["k","jb_sizes","JB 크기 (P)"],["k","jb_place","JB 배치"],["k","jb_ex","JB 방폭"],["k","tray_fill","트레이 Fill ratio"],["k","sep_comm","통신 케이블 별도 트레이"]]},
+  {t:"서포트", c:"#8a6d00", w:"STEP 9", kg:"sup_schema", to:["k","support"], r:[["k","sp_type","형식"],["k","sp_span","최대 간격"],["k","sp_fit","피팅 서포트"],["k","sp_typ_L","타피컬 도면 (L형)"]]}]],
+ ["④ 마진 · 출력 (견적에서 제일 많이 묻는 숫자를 한곳에)", [
+  {t:"스페어 · 할증 모음", c:"#d1335d", w:"STEP 3 · 6 · 7 · 8 · 9", ids:["H01","H02","H03","H04","jb_spare","term_spare","len_margin","tray_fit","ug_fit","sp_fit_pct"], to:["c","H"],
+   r:[["m",["H01","H02","H03","H04"],"IO 스페어 AI · AO · DI · DO"],["m",["jb_spare","term_spare"],"멀티 페어 · JB 단자 스페어"],["k","len_margin","케이블 길이 여유"],["m",["tray_fit","ug_fit"],"트레이 · 트렌치 할증"],["k","sp_fit_pct","서포트 자재 할증"]]},
+  {t:"카드 · 캐비닛", c:"#5b6773", w:"STEP 3 · H", ids:["H05","H06"], to:["c","H"], r:[["c","H05","IO 카드 채널"],["c","H06","IS 배리어 기준"],["x","캐비닛 수","추가 예정"]]},
+  {t:"출력", c:"#5b6773", w:"STEP 3 · I", g:["I"], to:["c","I"], r:[["c","I01","태그 표기"],["c","I02","시나리오 비교 시트"],["c","I03","검토용 오버레이 PDF"]]}]]];
+function bhItems() {               // id -> {value, default, unit, pct}
+  const o = {};
+  for (const g of (S.concept && S.concept.groups) || []) for (const it of g.items)
+    o[it.id] = {v:it.value, d:it.default, g:g.title[0], nm:it.name, pct:/율$/.test(it.name) || (typeof it.default === "number" && it.default > 0 && it.default < 1), st:it.status};
+  const k = BH.k;
+  if (k) for (const key of ["schema","jb_schema","tray_schema","sup_schema"]) for (const g of k[key] || []) for (const it of g.items)
+    o[it.id] = {v:k.values[it.id], d:it.default, nm:it.name, unit:it.unit || "", pct:!!it.pct || (typeof it.default === "number" && it.default > 0 && it.default < 1 && !it.unit), kg:key};
+  return o;
+}
+function bhFmt(x) { if (!x) return "-"; let v = x.v;
+  if (v === undefined || v === null || v === "") return "(비어 있음)";
+  if (x.pct && typeof v === "number") return Math.round(v*100) + "%";
+  if (typeof v === "number") return v + (x.unit ? " " + x.unit : "");
+  return String(v); }
+const bhChg = x => x && x.v !== undefined && String(x.v) !== String(x.d);
+async function renderBasisHome(m) {
+  const t = S.tok;
+  if (!S.concept) S.concept = await api(P("concept"));
+  if (t !== S.tok) return;
+  if (BH.kp !== S.project) { BH.k = null; BH.err = ""; BH.kp = S.project;
+    api(P("cable")).then(k => { BH.k = k; if (S.screen === "concept" && S.tab === -1) renderBasisHome($("#main")); })
+      .catch(e => { BH.err = e.message; if (S.screen === "concept" && S.tab === -1) renderBasisHome($("#main")); }); }
+  const I = bhItems(), wait = !BH.k;
+  let nChg = 0, nPlan = 0;
+  for (const [id, x] of Object.entries(I)) { if (bhChg(x)) nChg++; if (x.st === "planned" || x.st === "info") nPlan++; }
+  const card = (cd, ci) => {
+    const ids = cd.ids || Object.keys(I).filter(id => (cd.g && cd.g.includes(I[id].g)) || (cd.kg && cd.kg.split(",").includes(I[id].kg)));
+    const n = ids.filter(id => bhChg(I[id])).length;
+    const rows = cd.r.map(([src, id, lab]) => {
+      if (src === "x") return `<div class="bhr"><span class="k">${esc(id)}</span><span class="v soon">${esc(lab)}</span></div>`;
+      if (src === "k" && wait) return `<div class="bhr"><span class="k">${esc(lab)}</span><span class="v mute">${BH.err ? "STEP 5 인덱스 뒤" : "불러오는 중…"}</span></div>`;
+      if (src === "m") { if (wait && !I[id[0]]) return `<div class="bhr"><span class="k">${esc(lab)}</span><span class="v mute">${BH.err ? "STEP 5 인덱스 뒤" : "불러오는 중…"}</span></div>`;
+        const vs = id.map(i => bhFmt(I[i])), ch = id.some(i => bhChg(I[i]));
+        return `<div class="bhr ${ch?"y":""}"><span class="k">${esc(lab)}</span><span class="v">${esc(vs.every(v => v === vs[0]) ? vs[0] : vs.join(" · "))}</span></div>`; }
+      const x = I[id];
+      return `<div class="bhr ${bhChg(x)?"y":""}"><span class="k">${esc(lab)}</span><span class="v">${esc(bhFmt(x))}</span></div>`; }).join("");
+    const shown = new Set(cd.r.flatMap(([src, id]) => Array.isArray(id) ? id : [id]));
+    const other = ids.filter(id => bhChg(I[id]) && !shown.has(id));
+    const more = other.length ? `<div class="bhr y more"><span class="k">그 밖에 바꾼 것</span><span class="v">${other.slice(0,3).map(id => esc(`${I[id].nm} ${bhFmt(I[id])}`)).join("<br>")}${other.length>3?` 외 ${other.length-3}`:""}</span></div>` : "";
+    return `<div class="bhc" style="--c:${cd.c}" data-bh="${ci}"><div class="bhh"><b>${esc(cd.t)}</b>${n?`<span class="bhn">바꿈 ${n}</span>`:""}<span class="w">${esc(cd.w)}</span></div>${rows}${more}<div class="go">설정 열기 →</div></div>`; };
+  const flat = []; BH_CARDS.forEach(([, cs]) => cs.forEach(c => flat.push(c)));
+  m.className = "";
+  m.innerHTML = `
+  <div class="head"><div><div class="eyebrow">STEP 3</div><h1>개념 체크리스트</h1>
+    <p class="lead">STEP 3 · 6 · 7 · 8 · 9의 설계 가정을 분야별로 모은 한눈에 보기입니다. 칸을 누르면 그 설정으로 갑니다. 노란 줄 = 기본값에서 바꾼 값.</p></div>
+    <div style="display:flex;gap:8px"><button class="btn line" id="bhall">체크리스트 처음부터</button><button class="btn" id="tor">검토 →</button></div></div>
+  <div class="bhbar"><span>기본값에서 바꾼 것 <b>${nChg}</b>${wait?" (STEP 6~9 불러오는 중)":""}</span><span>미적용 · 기록용 <b>${nPlan}</b></span></div>
+  ${BH_CARDS.map(([sec, cs]) => `<div class="bhs">${esc(sec)}</div><div class="bhg">${cs.map(c => card(c, flat.indexOf(c))).join("")}</div>`).join("")}`;
+  $("#tor").onclick = () => go("review");
+  $("#bhall").onclick = () => { S.tab = 0; renderConcept(m).then(() => window.scrollTo({top:0})); };
+  m.querySelectorAll("[data-bh]").forEach(el => el.onclick = () => {
+    const [kind, where] = flat[+el.dataset.bh].to;
+    if (kind === "c") { const i = S.concept.groups.findIndex(g => g.title.startsWith(where)); S.tab = Math.max(0, i); renderConcept(m).then(() => window.scrollTo({top:0})); return; }
+    if (where === "cable") CK.tab = 0; else if (where === "jb") JM.tab = 0; else if (where === "tray") TM.tab = 0; else if (where === "support") SPM.tab = 0;
+    go(where); });
+}
 async function renderConcept(m) {
   const t = S.tok;
   if (!S.concept) S.concept = await api(P("concept"));
   if (!S.summary) S.summary = await api(P("summary"));
   if (t !== S.tok) return;
   const c = S.concept, G = c.groups;
+  if (S.tab === -1) return renderBasisHome(m);
   if (S.tab < 0 || S.tab >= G.length) S.tab = 0;
   const short = g => g.title.replace(/\s*\(.*\)$/,"");
   const tabs = G.map((g,i) => { const n = g.items.filter(x=>String(x.value)!==String(x.default)).length;
@@ -1191,13 +1280,14 @@ async function renderConcept(m) {
       ${x?`<div class="xtra">${x}</div>`:""}
     </div>`; }).join("");
   const prev = G[S.tab-1], next = G[S.tab+1];
+  m.className = "";
   m.innerHTML = `
   <div class="head"><div><div class="eyebrow">STEP 3</div><h1>개념 체크리스트</h1>
     <p class="lead">설계 가정을 바꾸면 오른쪽 IO가 즉시 다시 계산됩니다. 바꾼 항목은 노란색으로 표시됩니다. (변경 ${c.changed}건)</p></div>
     <div style="display:flex;gap:8px"><button class="btn line" id="reset">기본값으로</button><button class="btn" id="tor">검토 →</button></div></div>
   <div style="display:flex;gap:20px;align-items:flex-start">
     <div style="flex:1;min-width:0" class="panel">
-      <div class="tabs">${tabs.join("")}</div>
+      <div class="tabs"><a data-i="-1">← 한눈에</a>${tabs.join("")}</div>
       <div>${body}</div>
       <div class="pager">${prev?`<button class="btn line" id="tprev">← ${esc(short(prev))}</button>`:"<span></span>"}
         <span class="def">${S.tab+1} / ${G.length}</span>
