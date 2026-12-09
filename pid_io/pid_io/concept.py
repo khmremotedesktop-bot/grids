@@ -54,6 +54,28 @@ LABELS = {
 }
 LABEL_FIX = [("운전/Trip 점", "운전/Trip 신호")]          # phrases fixed inside explanations
 
+# v13.24 MOV (motor operated valve). Older checklist workbooks have no MOV row, so the item and its
+# typical points are added here when missing; the chosen value lives in concept_values.json.
+# 440 V power is electrical scope (MCC -> actuator) and is not counted. MOV signals do not go via MCC.
+MOV_DIRECT, MOV_COMM, MOV_COMM_ESD = "직접 하드와이어", "통신 루프", "통신+ESD 하드와이어"
+MOV_ITEM = dict(name="MOV 제어 신호 연결", type="선택", value=MOV_DIRECT, default=MOV_DIRECT,
+                choices=[MOV_DIRECT, MOV_COMM, MOV_COMM_ESD],
+                effect="직접 하드와이어: DCS ↔ 액추에이터 DO 2 (열기 · 닫기) + DI 4 (열림 · 닫힘 · 고장 · 원격) / "
+                       "통신 루프: Modbus · Profibus 통신 1점 / 통신+ESD: 통신 1점 + ESD 닫기 DO 1. "
+                       "동력 440 V는 전기 범위라 세지 않음",
+                basis="", status="applied", status_note="")
+MOV_POINTS = [
+    ("{F}", "", "MOV 열기 명령", "DCS", "DO", f"E06={MOV_DIRECT}"),
+    ("{F}", "-C", "MOV 닫기 명령", "DCS", "DO", f"E06={MOV_DIRECT}"),
+    ("{L}LSO", "", "열림 (Opened)", "DCS", "DI", f"E06={MOV_DIRECT}"),
+    ("{L}LSC", "", "닫힘 (Closed)", "DCS", "DI", f"E06={MOV_DIRECT}"),
+    ("{F}", "-FLT", "고장 (Fault)", "DCS", "DI", f"E06={MOV_DIRECT}"),
+    ("{F}", "-REM", "원격 선택 (Remote)", "DCS", "DI", f"E06={MOV_DIRECT}"),
+    ("{F}", "", "MOV 통신 (루프)", "DCS", "COMM", f"E06<>{MOV_DIRECT}"),
+    ("{F}", "-ESD", "ESD 닫기 (하드와이어)", "ESD", "DO", f"E06={MOV_COMM_ESD}"),
+]
+E_GROUP = "E. On/Off 밸브 · MOV (XV/SDV/BDV/MOV)"
+
 
 @dataclass
 class Point:
@@ -102,11 +124,33 @@ class Concept:
             hyb = [p for p in self.points if p.typical == "PKG-HYBRID" and p.io != "COMM"]
             self.points = [p for p in self.points if p.typical != "PKG-HARDWIRED"] + \
                 [dataclasses.replace(p, typical="PKG-HARDWIRED") for p in hyb]
+        self._add_mov()
         self.packages = []
         for r in wb["Package_Concept"].iter_rows(min_row=5, values_only=True):
             if r[0] and str(r[0]) != "합계":
                 self.packages.append(dict(tag=str(r[0]), dwg=r[1], name=r[2], conn=r[3],
                                           typical=r[4], qty=r[5], note=r[6]))
+
+    def _add_mov(self):
+        """Older workbooks: add item E06 (after E05) and the MOV typical points."""
+        for it in self.items.values():
+            if it["group"].startswith("E. On/Off 밸브 ("):
+                it["group"] = E_GROUP
+        if "E06" not in self.items and "E05" in self.items:
+            ks = list(self.items)
+            at = ks.index("E05") + 1
+            it = dict(MOV_ITEM, group=self.items["E05"]["group"], choices=list(MOV_ITEM["choices"]), injected=True)
+            try:                                            # value kept outside the workbook
+                from .protect import load_values
+                v = ((load_values(self.path.parent) or {}).get("items") or {}).get("E06")
+                if v in it["choices"]:
+                    it["value"] = v
+            except Exception:
+                pass
+            self.items = dict([(k, self.items[k]) for k in ks[:at]] + [("E06", it)] +
+                              [(k, self.items[k]) for k in ks[at:]])
+        if not any(p.typical == "MOV" for p in self.points):
+            self.points += [Point("MOV", f, sx, d, sy, io, 1, c) for f, sx, d, sy, io, c in MOV_POINTS]
 
     # ---------------------------------------------------------- editing
     def set(self, iid, value):

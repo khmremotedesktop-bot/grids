@@ -30,7 +30,7 @@ rules:
   # ---------- valves ----------
   - {match: '^(FV|LV|PV|TV|HV|PDV)$', desc: 'Control Valve', typical: 'CV', system: DCS, signal: '4-20mA (HART)'}
   - {match: '^(XV|SDV|BDV|UV)$',      desc: 'On-Off Valve', typical: 'XV-{SYS}', system: link, signal: '24VDC'}
-  - {match: '^MOV$', desc: 'Motor Operated Valve', io: [DO], system: DCS, signal: '24VDC'}
+  - {match: '^MOV$', desc: 'Motor Operated Valve', typical: 'MOV', system: DCS, signal: '24VDC'}
 
   # ---------- switches ----------
   - {match: '^HS$', desc: 'Hand Switch', io: [DI], system: link, signal: '24VDC'}
