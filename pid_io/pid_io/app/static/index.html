@@ -115,6 +115,12 @@ details summary::marker{color:var(--green)}
 .prog{height:6px;background:#e3e3e3;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--green);transition:width .3s}
 /* checklist */
+.ckdg{margin:10px 0 14px;padding:12px 14px;background:#fff;border:1px solid var(--line-l);border-radius:10px}
+.ckdt{font-weight:700;font-size:13.5px;margin-bottom:8px}.ckdn{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.55}
+.ckpills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.ckpill{font-size:12px;border:1px solid var(--line);border-radius:14px;padding:2px 10px;color:var(--sub)}.ckpill.on{border-color:#2c7fc0;color:#1d3a7a;background:#eef5fc}
+.ckjbs{display:flex;flex-wrap:wrap;gap:10px}.ckjb{border:1.5px solid var(--c);border-radius:8px;padding:8px 10px;min-width:180px;max-width:300px}
+.ckjb .h{display:flex;gap:6px;align-items:baseline;font-size:13px}.ckjb .h b{color:var(--c)}.ckjb .h em{margin-left:auto;font-style:normal;font-weight:700}.ckjb .h span{font-size:11px;color:#7e66cb}
+.ckjb .s{font-size:11.5px;color:var(--sub);margin:2px 0 6px}.ckjb .q{display:flex;flex-wrap:wrap;gap:3px}.ckjb .q i{width:13px;height:16px;border:1px solid #c9d1d9;border-radius:2px}
 .bhbar{display:flex;gap:10px;margin:2px 0 6px;font-size:12.5px}.bhbar span{background:#fff;border:1px solid var(--line-l);border-radius:16px;padding:3px 12px}
 .bhs{font-size:13px;font-weight:700;color:var(--sub);margin:16px 0 8px}
 .bhg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -1719,8 +1725,86 @@ function ckBranch(g, V) {
   return `<table class="mini" style="margin-top:6px"><tr><th>IO</th><th>구성</th><th>굵기 (SQ)</th><th>차폐</th><th>사양</th></tr>${rows}</table>
     <div class="item ${String(V[cm.id])!==String(cm.default)?"chg":""}" style="grid-template-columns:1fr 260px"><div><div class="nm">${esc(cm.name)}</div><div class="ef">${esc(cm.help)}</div></div><div class="ctl">${ckCtl(cm, V[cm.id])}</div></div>`;
 }
+/* v13.23 체크리스트 그림: 값을 바꾸면 화면이 다시 그려지면서 그림도 같이 바뀐다 (서버가 다시 계산한 값 그대로). */
+function ckDiagram(g, V, d) {
+  const box = (title, svg, note) => `<div class="ckdg"><div class="ckdt">${title}</div>${svg}${note?`<div class="ckdn">${note}</div>`:""}</div>`;
+  const n = x => Number(x) || 0, f1 = x => (Math.round(n(x)*10)/10).toFixed(1);
+  if (g.id === "route") {                         // ① 높이 단면도
+    const rk = n(V.rack_el), sp = n(V.sup_el), ug = n(V.ug_depth), ie = n(V.inst_el), je = n(V.jb_el), re = n(V.room_el);
+    const top = Math.max(rk, sp, ie, je, re, 3) + 1.4, bot = -ug - 0.9, W = 940, H = 300, y0 = 18, y1 = H - 26;
+    const Y = el => y0 + (top - el) / (top - bot) * (y1 - y0), G = Y(0);
+    const lab = (x, el, t, c, up) => `<text x="${x}" y="${Y(el) - 6 - (up||0)}" font-size="11.5" fill="${c||"#333"}" text-anchor="middle">${t} EL ${f1(el)}</text>`;
+    const route = String(V.main_route || "");
+    const xR = 105, xRack = 330, xSup = 560, xJB = 720, xI = 850;
+    // cable path: instrument -> JB -> (rack / support / trench) -> room
+    let path = `M${xI-16},${Y(ie)} L${xJB+12},${Y(ie)} L${xJB+12},${Y(je)}`, hl = "";
+    if (route.startsWith("UG")) { path += ` M${xJB},${Y(je)+14} L${xJB},${Y(-ug)} L${xR+60},${Y(-ug)} L${xR+60},${Y(re)}`; hl = "UG 트렌치"; }
+    else if (route.startsWith("AG")) { path += ` M${xJB},${Y(je)-14} L${xJB},${Y(sp)} L${xR+60},${Y(sp)} L${xR+60},${Y(re)}`; hl = "AG 서포트"; }
+    else { path += ` M${xJB},${Y(je)-14} L${xJB},${Y(sp)} L${xRack},${Y(sp)} L${xRack},${Y(rk)} L${xR+60},${Y(rk)} L${xR+60},${Y(re)}`; hl = "랙"; }
+    const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;background:#fbfcfd;border:1px solid var(--line-l)">
+      <rect x="0" y="${G}" width="${W}" height="${H-G}" fill="#efe9df"/><line x1="0" y1="${G}" x2="${W}" y2="${G}" stroke="#8b7b62" stroke-width="2"/>
+      <text x="${W-8}" y="${G+14}" font-size="11" fill="#8b7b62" text-anchor="end">지면 (FGL) EL 0.0</text>
+      <rect x="${xR-70}" y="${Y(4)}" width="140" height="${G-Y(4)}" fill="#e9f1fa" stroke="#7a8691"/><text x="${xR}" y="${Y(4)+18}" font-size="12" text-anchor="middle" font-weight="700">룸 (CCR)</text>
+      <line x1="${xR+40}" y1="${Y(re)}" x2="${xR+70}" y2="${Y(re)}" stroke="#2c7fc0" stroke-width="3"/>${lab(xR, re, "인입", "#2c7fc0")}
+      <rect x="${xRack-60}" y="${Y(rk)-6}" width="120" height="8" fill="#2c7fc0" opacity=".8"/>
+      <line x1="${xRack-50}" y1="${Y(rk)}" x2="${xRack-50}" y2="${G}" stroke="#555" stroke-width="5"/><line x1="${xRack+50}" y1="${Y(rk)}" x2="${xRack+50}" y2="${G}" stroke="#555" stroke-width="5"/>
+      <text x="${xRack+56}" y="${Y(rk)+40}" font-size="11.5" text-anchor="start" fill="#555">파이프랙</text>${lab(xRack, rk, "랙 트레이", "#1d3a7a", 6)}
+      <line x1="${xSup}" y1="${Y(sp)}" x2="${xSup}" y2="${G}" stroke="#8a6d00" stroke-width="3"/><rect x="${xSup-40}" y="${Y(sp)-5}" width="80" height="6" fill="#8a6d00"/>${lab(xSup, sp, "AG 서포트", "#8a6d00")}
+      <rect x="${xSup-180}" y="${Y(-ug)-10}" width="150" height="${Math.max(14, G - Y(-ug) + 14)}" fill="none" stroke="#a07a2a" stroke-dasharray="5 3"/><text x="${xSup-105}" y="${Y(-ug)+20}" font-size="11.5" text-anchor="middle" fill="#a07a2a">UG 트렌치 EL −${f1(ug)}</text>
+      <rect x="${xJB-14}" y="${Y(je)-14}" width="28" height="28" fill="#f08a24" stroke="#fff"/><text x="${xJB}" y="${Y(je)+4}" font-size="10" text-anchor="middle" fill="#fff" font-weight="700">JB</text>${lab(xJB, je, "JB", "#c0661a", 14)}
+      <line x1="${xJB}" y1="${Y(je)+14}" x2="${xJB}" y2="${G}" stroke="#999" stroke-width="2"/>
+      <circle cx="${xI}" cy="${Y(ie)}" r="13" fill="#fff" stroke="#15ad60" stroke-width="2.5"/><text x="${xI}" y="${Y(ie)+4}" font-size="10" text-anchor="middle">PT</text>${lab(xI, ie, "계기", "#15ad60", 13)}
+      <line x1="${xI}" y1="${Y(ie)+13}" x2="${xI}" y2="${G}" stroke="#999" stroke-width="2"/>
+      <path d="${path}" fill="none" stroke="#d1335d" stroke-width="2.5" stroke-dasharray="7 4"/>
+    </svg>`;
+    return box("높이 단면도 - 지금 값", svg, `빨간 점선 = 케이블 길(간선: <b>${esc(hl)}</b>). 높이 숫자를 바꾸면 그림이 같이 바뀝니다. 수평 길이는 PLOT 좌표, 여기 높이 차이는 케이블 길이에 더해집니다.`);
+  }
+  if (g.id === "seg") {                           // ④ JB 분리 그림 (실제 계산 결과)
+    const js = (d.jbs || []).filter(j => j.kind === "필드");
+    if (!js.length) return box("JB 분리 그림", "", "STEP 5 인덱스를 만든 뒤 JB가 계산되면 보입니다.");
+    const SC = {DCS:"#2c7fc0", ESD:"#d1335d", "F&G":"#7e66cb"};
+    const grp = {}; js.forEach(j => { const k = `${j.system}|${j.cls}|${j.is}`; (grp[k] = grp[k] || []).push(j); });
+    const pill = (lab, val, on) => `<span class="ckpill ${on?"on":""}">${esc(lab)}: <b>${esc(val)}</b></span>`;
+    const rules = pill("시스템", V.seg_system, V.seg_system === "분리") + pill("아날로그 / 디지털", V.seg_ad, V.seg_ad === "분리")
+      + pill("DO", V.seg_do, V.seg_do === "별도") + pill("RTD", String(V.rtd_mode).startsWith("별도") ? "별도" : "아날로그에 포함", String(V.rtd_mode).startsWith("별도"))
+      + pill("IS", V.is_rule, V.is_rule !== "전부 Non-IS");
+    const boxes = Object.entries(grp).sort((a, b) => b[1].length - a[1].length).map(([k, arr]) => { const [sy, cl, is] = k.split("|");
+      const sz = {}; arr.forEach(j => sz[j.size] = (sz[j.size] || 0) + 1);
+      const sq = arr.map(j => `<i title="${esc(j.no)} · ${j.used}/${j.used + j.spare}" style="background:linear-gradient(to top,${SC[sy]||"#888"} ${Math.round((j.fill||0)*100)}%,#eef1f4 0)"></i>`).join("");
+      return `<div class="ckjb" style="--c:${SC[sy]||"#888"}"><div class="h"><b>${esc(sy === "*" || sy === "MIX" ? "시스템 혼합" : sy)} · ${esc(cl)}</b>${is !== "Non-IS" ? ` <span>${esc(is)}</span>` : ""}<em>JB ${arr.length}개</em></div>
+        <div class="s">${Object.entries(sz).map(([a, b]) => `${esc(a)} ${b}`).join(" · ")}</div><div class="q">${sq}</div></div>`; }).join("");
+    return box("JB 분리 그림 - 이 프로젝트 계산 결과", `<div class="ckpills">${rules}</div><div class="ckjbs">${boxes}</div>`,
+      `상자 = 같은 JB · 멀티에 같이 담기는 묶음. 작은 칸 = JB 1개 (색 높이 = 채움). 분리를 '혼합'으로 바꾸면 상자가 합쳐지고 JB 수가 줄어듭니다. 필드 JB만 (Skid JB 제외).`);
+  }
+  if (g.id === "tray") {                          // ② 트레이 단면 + 채움
+    const Ws = String(V.tray_widths || "").split(",").map(x => n(x)).filter(x => x > 0).slice(0, 4), Ht = n(V.tray_height) || 100, fill = n(V.tray_fill) || 0.4;
+    const od = {}; String(V.od_multi || "").split(",").forEach(x => { const [a, b] = x.split(":"); if (n(b)) od[n(a)] = n(b); });
+    const cnt = {}; (d.jbs || []).forEach(j => { const p = n(String(j.multi_size || j.size).replace(/\D/g, "")); if (p) cnt[p] = (cnt[p] || 0) + 1; });
+    const pref = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], P = pref ? n(pref[0]) : 20;
+    const key = Object.keys(od).map(Number).sort((a, b) => a - b).find(x => x >= P) || 20, D = od[key] || 34;
+    const k = 0.42, gap = 34, Wt = Ws.reduce((a, w) => a + w * k + gap, gap), Hs = Ht * k + 64;
+    let x = gap, g2 = "";
+    for (const w of Ws) {
+      const bw = w * k, bh = Ht * k, by = 18, nmax = Math.floor(w * Ht * fill / (Math.PI / 4 * D * D));
+      const per = Math.max(1, Math.floor(w / D)); let c = "", m = 0;
+      for (let r = 0; m < nmax && (r + 1) * D <= Ht + 0.01; r++) for (let i = 0; i < per && m < nmax; i++, m++)
+        c += `<circle cx="${x + (i + 0.5) * D * k}" cy="${by + bh - (r + 0.5) * D * k}" r="${D * k / 2 - 0.6}" fill="#4fa1e0" stroke="#1d3a7a" stroke-width=".6"/>`;
+      const fy = by + bh - bh * fill;
+      g2 += `<rect x="${x}" y="${by}" width="${bw}" height="${bh}" fill="#fff" stroke="#333" stroke-width="1.5"/>
+        <line x1="${x - 4}" y1="${by}" x2="${x - 4}" y2="${by + bh}" stroke="#333" stroke-width="3"/><line x1="${x + bw + 4}" y1="${by}" x2="${x + bw + 4}" y2="${by + bh}" stroke="#333" stroke-width="3"/>${c}
+        <line x1="${x}" y1="${fy}" x2="${x + bw}" y2="${fy}" stroke="#d1335d" stroke-dasharray="4 3"/>
+        <text x="${x + bw / 2}" y="${by + bh + 18}" font-size="12" text-anchor="middle" font-weight="700">폭 ${w}</text>
+        <text x="${x + bw / 2}" y="${by + bh + 34}" font-size="11.5" text-anchor="middle" fill="#1d3a7a">${key}P 약 ${nmax}가닥</text>`;
+      x += bw + gap; }
+    const svg = `<svg viewBox="0 0 ${Wt} ${Hs}" width="100%" style="max-width:${Math.min(940, Wt * 1.6)}px;background:#fbfcfd;border:1px solid var(--line-l)">${g2}</svg>`;
+    return box(`트레이 단면 - Fill ${Math.round(fill * 100)}% · 높이 ${Ht} mm`, svg,
+      `파란 원 = 이 프로젝트에 가장 많은 멀티 케이블 (${key}P, 외경 Ø${D} mm)을 Fill ratio까지 담은 것. 빨간 점선 = 단면적 기준 Fill 높이 (참고). 실제 구간 크기는 케이블 단면적 합으로 계산합니다.`);
+  }
+  return "";
+}
 function ckItems(g, V, d) {
-  const body = g.items.map(it => { const chg = String(V[it.id]) !== String(it.default);
+  const dg = ckDiagram(g, V, d || {});
+  const body = dg + g.items.map(it => { const chg = String(V[it.id]) !== String(it.default);
     return `<div class="item ${chg?"chg":""} ${it.xp?"xp":""}" style="grid-template-columns:1fr 300px">
       <div><div class="nm">${esc(it.name)}</div>${it.help?`<div class="ef">${esc(it.help)}</div>`:""}</div>
       <div class="ctl">${chg?`<span class="def">기본 ${esc(ckDef(it))}</span>`:""}${ckCtl(it, V[it.id])}</div></div>`; }).join("");
