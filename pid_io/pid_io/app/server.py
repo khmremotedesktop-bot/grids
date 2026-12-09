@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.21"                                      # pid_io version shown in handoff files
+VERSION = "v13.22"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
