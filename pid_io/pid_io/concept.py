@@ -25,7 +25,6 @@ PKG_TYPICAL = {"전부 하드와이어": "PKG-HARDWIRED", "벤더PLC+통신": "P
 ITEM_STATUS = {
     "C02": ("info", "기록용 - IO 수량에 영향 없음"),
     "C03": ("info", "케이블로 연결 - STEP 6 '패키지 PLC 통신 케이블'이 이 값을 따름 (IO 수량에는 영향 없음)"),
-    "G01": ("info", "기록용 - Fieldbus 세그먼트 집계는 미구현"),
     "B02": ("planned", "미적용 - 노트 없는 시트의 트레인 태그 규칙 정의 필요"),
     "B04": ("planned", "미적용 - HOLD 표기와 계기 연결 인식 필요"),
     "B05": ("planned", "미적용 - FUTURE/SPARE 표기 인식 필요"),
@@ -111,6 +110,19 @@ IF_TYPICALS = [
     ("IF-FS", "K07", "FS", "소화설비", [("-REL", "소화 방출 확인", "@FG", "DI", ""), ("-FLT", "소화설비 고장", "@FG", "DI", ""),
                                      ("-CMD", "소화 방출 명령", "@FG", "DO", "")]),
 ]
+# v13.26 Fieldbus (G01 = Fieldbus): DCS transmitters (and, if chosen, control valves) become FF devices on
+# H1 segments. Segments per system = ceil(devices / G06); one H1 port per segment.
+FF_ALL = "DCS 전송기 + 제어밸브"
+G_FF_ITEMS = [
+    ("G06", dict(type="숫자", value=12, default=12, choices=[], name="Fieldbus 세그먼트당 계기 수",
+                 effect="G01 = Fieldbus일 때. 세그먼트 수 = 계기 수 ÷ 이 값, 올림 (시스템별). H1 포트 1개 = 세그먼트 1개 = "
+                        "디바이스 커플러(FF JB) 1개 + 트렁크 케이블 1가닥",
+                 basis="보통 8~16대 (세그먼트 전원 · 제어 주기 여유). 12 = 흔히 쓰는 설계값", status="applied", status_note="")),
+    ("G07", dict(type="선택", value="DCS 전송기", default="DCS 전송기", choices=["DCS 전송기", FF_ALL],
+                 name="Fieldbus로 받는 계기", effect="G01 = Fieldbus일 때. SIS(ESD) 전송기 · 분석기 · RTD 직결 · 리밋스위치는 "
+                                                   "그대로 하드와이어", basis="", status="applied", status_note="")),
+]
+
 IF_ECMS = ("IF-ECMS", "ECMS", [("-COMM", "ECMS 통신 (전기 신호 K01~K03 대체)", "DCS", "COMM", f"K04<>{IF_HW}")])
 
 
@@ -190,24 +202,34 @@ class Concept:
         if not any(p.typical == "MOV" for p in self.points):
             self.points += [Point("MOV", f, sx, d, sy, io, 1, c) for f, sx, d, sy, io, c in MOV_POINTS]
 
+    def _inject(self, at: int, group: str, defs):
+        """Put items missing from an older workbook at position `at`; values come from concept_values.json."""
+        defs = [(i, d) for i, d in defs if i not in self.items]
+        if not defs:
+            return
+        try:
+            from .protect import load_values
+            saved = (load_values(self.path.parent) or {}).get("items") or {}
+        except Exception:
+            saved = {}
+        new = []
+        for iid, d in defs:
+            it = dict(d, group=group, choices=list(d["choices"]), injected=True)
+            v = saved.get(iid)
+            if v is not None and (not it["choices"] or v in it["choices"]):
+                it["value"] = v
+            new.append((iid, it))
+        ks = list(self.items)
+        self.items = dict([(k, self.items[k]) for k in ks[:at]] + new + [(k, self.items[k]) for k in ks[at:]])
+
     def _add_k(self):
-        """Older workbooks: add group K (before H) and the IF- typical points."""
+        """Older workbooks: add Fieldbus items G06 · G07, group K (before H) and the IF- typical points."""
+        ks = list(self.items)
+        if "G05" in self.items:
+            self._inject(ks.index("G05") + 1, self.items["G05"]["group"], G_FF_ITEMS)
         if not any(k.startswith("K") for k in self.items):
-            try:
-                from .protect import load_values
-                saved = (load_values(self.path.parent) or {}).get("items") or {}
-            except Exception:
-                saved = {}
-            new = []
-            for iid, d in K_ITEMS:
-                it = dict(d, group=K_GROUP, choices=list(d["choices"]), injected=True)
-                v = saved.get(iid)
-                if v is not None and (not it["choices"] or v in it["choices"]):
-                    it["value"] = v
-                new.append((iid, it))
             ks = list(self.items)
-            at = next((i for i, k in enumerate(ks) if k.startswith("H")), len(ks))
-            self.items = dict([(k, self.items[k]) for k in ks[:at]] + new + [(k, self.items[k]) for k in ks[at:]])
+            self._inject(next((i for i, k in enumerate(ks) if k.startswith("H")), len(ks)), K_GROUP, K_ITEMS)
         if not any(p.typical.startswith("IF-") for p in self.points):
             for typ, _iid, _pre, _nm, pts in IF_TYPICALS + [(IF_ECMS[0], "", IF_ECMS[1], "", IF_ECMS[2])]:
                 self.points += [Point(typ, "{F}", sx, d, sy, io, 1, c) for sx, d, sy, io, c in pts]

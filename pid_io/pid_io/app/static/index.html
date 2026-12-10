@@ -1115,7 +1115,7 @@ function sidePanel() {
     <div class="k" style="font-size:12.5px;color:var(--sub)">하드와이어 IO (스페어 포함)</div>
     <div style="font-size:52px;font-weight:300;line-height:1.05;letter-spacing:-.03em"><span class="uline">${fmt(s.hw)}</span></div>
     <div style="font-size:12.5px;color:var(--sub);margin:8px 0 6px">${sys} · 카드 ${fmt(s.cards_total)} · ${fmt(s.rows)}행</div>
-    <div style="font-size:12px;background:#f3f3f3;padding:6px 8px;margin-bottom:14px">통신 IO ${fmt(s.comm)}점 (패키지·MCC·VFD 통신 포트)은 하드와이어가 아니라서 위 합계에서 <b>제외</b>했습니다.</div>
+    <div style="font-size:12px;background:#f3f3f3;padding:6px 8px;margin-bottom:14px">통신 IO ${fmt(s.comm)}점 (패키지·MCC·VFD 통신 포트)은 하드와이어가 아니라서 위 합계에서 <b>제외</b>했습니다.</div>${s.ff?`<div style="font-size:12px;background:#eef6f0;padding:6px 8px;margin:-8px 0 14px">Fieldbus 계기 ${fmt(s.ff)}대 · H1 포트 ${fmt(s.ff_ports)}개 (G01 · G06). 하드와이어 합계에서 제외.</div>`:""}
     <div class="bar">${s.origins.map(o=>`<span title="${o} ${s.per_origin[o].hw}" style="width:${100*s.per_origin[o].hw/tot}%;background:${ORIGIN_COLOR[o]||"#999"}"></span>`).join("")}</div>
     <div class="legend">${s.origins.filter(o=>s.per_origin[o].rows).map(o=>`<span><i style="background:${ORIGIN_COLOR[o]||"#999"}"></i>${o} ${fmt(s.per_origin[o].hw)}</span>`).join("")}</div>
   </div>
@@ -1263,6 +1263,7 @@ function vcSvg(kind, lines) {
 }
 function vcBlock(gid) {
   if (gid === "K") return ifBlock();
+  if (gid === "G") return ffBlock();
   const rows = VC_ROWS[gid]; if (!rows) return "";
   const V = vcVals();
   return rows.map(r => { const pick = vcPick(r, V);
@@ -1300,6 +1301,21 @@ function ifBlock() {
       <div class="vio">${chips}</div></div>`; }).join("")}</div></div>`).join("");
   const tot = Object.entries(grand).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(" · ");
   return `<div class="ifsum"><b>타부서 IO 합계</b> <span>${tot || "없음 (대수 0)"}</span><span class="def">1대당 점수는 가정입니다 (레퍼런스 인덱스에 없음). 회사 기준과 다르면 알려 주세요. 인덱스 '근거' 열에 'K01 UPS 2대 × IF-UPS (1대당 DI 3, 가정)'처럼 적힙니다. 케이블 길이는 아직 안 셈 (건물 위치 필요).</span></div>${rows}`;
+}
+/* v13.26 Fieldbus (G01): 세그먼트 = H1 포트 1 → 트렁크 1가닥 → 디바이스 커플러(FF JB) → 스퍼 → 계기 G06대 */
+function ffBlock() {
+  const V = vcVals(), on = String(V.G01 || "").startsWith("Fieldbus"), seg = +V.G06 || 12, s = S.summary || {};
+  const n = Math.min(seg, 8), W = 560, H = 190;
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px">`;
+  g += `<rect x="8" y="64" width="78" height="56" rx="6" fill="#e9f1fa" stroke="#7a8691"/><text x="47" y="88" font-size="12" text-anchor="middle" font-weight="700">DCS</text><text x="47" y="104" font-size="10.5" text-anchor="middle">H1 포트 1</text>`;
+  g += `<line x1="86" y1="92" x2="250" y2="92" stroke="#15ad60" stroke-width="3"/><text x="168" y="84" font-size="11" text-anchor="middle" fill="#15ad60" font-weight="700">트렁크 1가닥</text><text x="168" y="108" font-size="10" text-anchor="middle" fill="#6b7682">(랙 · 트렌치, 멀티 대신)</text>`;
+  g += `<rect x="250" y="58" width="74" height="68" rx="6" fill="#fff7ec" stroke="#7a8691"/><text x="287" y="86" font-size="11.5" text-anchor="middle" font-weight="700">FF JB</text><text x="287" y="102" font-size="10" text-anchor="middle">디바이스</text><text x="287" y="115" font-size="10" text-anchor="middle">커플러</text>`;
+  for (let i = 0; i < n; i++) { const y = 16 + i * (140 / Math.max(1, n - 1));
+    g += `<polyline points="324,92 380,92 380,${y} 470,${y}" fill="none" stroke="#2c7fc0" stroke-width="1.5"/><circle cx="480" cy="${y}" r="9" fill="#fff" stroke="#333" stroke-width="1.4"/><text x="480" y="${y+3.5}" font-size="8" text-anchor="middle">${i === n - 1 && seg > n ? "…" : "TX"}</text>`; }
+  g += `<text x="425" y="${H-4}" font-size="10.5" text-anchor="middle" fill="#2c7fc0" font-weight="700">스퍼 · 계기 ${seg}대까지 (G06)</text></svg>`;
+  const res = on ? `<b style="color:#15ad60">지금: Fieldbus 계기 ${fmt(s.ff || 0)}대 → H1 포트 ${fmt(s.ff_ports || 0)}개</b> (시스템별 올림)` : `<span class="chip">G01이 4-20mA라 꺼져 있음 - G01을 Fieldbus로 고르면 계산</span>`;
+  return `<div class="vcr"><div class="vch"><b>Fieldbus 세그먼트 (G01 · G06 · G07)</b><span>세그먼트 1개 = H1 포트 1 · 트렁크 1가닥 · FF JB 1개 · 계기 G06대까지. SIS 전송기 · 분석기 · RTD는 하드와이어 그대로</span></div>
+    ${g}<div style="font-size:13px;margin-top:4px">${res}</div><p class="def" style="margin:4px 0 0">STEP 6 · 7: FF 계기는 따로 FF JB에 묶고 (분리 기준과 별개), 분기 = 스퍼, 멀티 = 트렁크 (케이블 사양 'Fieldbus 케이블'). 위치가 떨어져 있으면 STEP 7 FF JB 수가 위 포트 수보다 많을 수 있음 (STEP 7이 실제 배치).</p></div>`;
 }
 function vcBind(m) {
   m.querySelectorAll("[data-vc]").forEach(el => el.onclick = async () => {

@@ -17,7 +17,7 @@ from pathlib import Path
 
 HW_IO = ("AI", "AO", "DI", "DO", "TC/RTD")
 SYS_LETTER = {"DCS": "D", "ESD": "E", "F&G": "F"}
-CLS_NAME = {"A": "아날로그", "D": "디지털", "O": "디지털(DO)", "R": "RTD", "X": "혼합"}
+CLS_NAME = {"A": "아날로그", "D": "디지털", "O": "디지털(DO)", "R": "RTD", "X": "혼합", "F": "Fieldbus"}
 MULTI_STD = [6, 12, 24, 36, 48]
 CORE_STD = [4, 7, 10, 12, 19, 24, 30]
 SQ = ["0.75", "1.0", "1.25", "1.5", "2.0", "2.5"]
@@ -53,6 +53,9 @@ SCHEMA = [
                        "광케이블 (Fiber Optic)", "벤더PLC+통신 / 혼합 패키지의 통신 포트 → DCS. 포트(이중화 A/B)마다 1가닥"),
                   _sel("comm_redund", "통신 이중화", ["이중화 (포트마다 1가닥)", "단일 (패키지당 1가닥)"],
                        "이중화 (포트마다 1가닥)", "이중화면 A/B 포트마다 1가닥, 단일이면 패키지(유닛)마다 1가닥", on="이중화 (포트마다 1가닥)"),
+                  _txt("FF_spec", "Fieldbus 케이블 사양 (트렁크 · 스퍼)", "1P x 1.0SQ IS-OS (FF Type A)",
+                       "체크리스트 G01 = Fieldbus일 때. 트렁크 = 디바이스 커플러(FF JB) → 룸 1가닥, 스퍼 = 계기 → 커플러 1가닥"),
+                  _num("ff_seg", "Fieldbus 세그먼트당 계기 수", 12, "대", "FF JB(디바이스 커플러) 1개 = 세그먼트 1개에 받는 계기 수"),
                   _txt("FO_spec", "광케이블 사양", "FO 12C SM Armoured", "코어 수·모드·외장"),
                   _txt("COMM_spec", "RS-485 통신 케이블 사양", "RS-485 1P x 0.75SQ IS-OS",
                        "패키지를 동선으로 할 때, 그리고 MCC 통신 포트"),
@@ -143,6 +146,7 @@ from . import twin as TW  # noqa: E402  (and STEP 10 lanes / clash)
 CONCEPT_LINK = {
     "comm_pkg": ("C03", {"광케이블": "광케이블 (Fiber Optic)", "RS-485": "RS-485 동선", "Cu Ethernet": "Cu Ethernet 동선"}),
     "comm_redund": ("C04", {"ON": "이중화 (포트마다 1가닥)", "OFF": "단일 (패키지당 1가닥)"}),
+    "ff_seg": ("G06", None),                                       # number, copied as is
     "is_rule": ("H06", {"전부 Non-IS": "전부 Non-IS", "아날로그(AI·AO·RTD)는 IS": "아날로그(AI·AO·RTD)는 IS",
                         "전부 IS": "전부 IS",
                         # no hazardous-area drawing yet -> counted as 전부 Non-IS (index decision 7), marked 가정
@@ -162,6 +166,12 @@ def apply_concept(values: dict, concept) -> list:
     for k, (iid, mp) in CONCEPT_LINK.items():
         raw = concept.get(iid)
         if raw is None:
+            continue
+        if mp is None:
+            try:
+                values[k] = max(1, int(float(raw)))
+            except (TypeError, ValueError):
+                pass
             continue
         raw = str(raw).strip()
         if raw.upper() in ("ON", "OFF"):
@@ -287,6 +297,12 @@ def classify(r, v: dict):
         return None, "스페어 IO (JB 스페어 페어로 반영)"
     if r.origin == "타부서":
         return None, "타부서 인터페이스 (케이블 미집계 - 건물 위치 필요)"
+    if r.io == "FF H1":
+        return None, "Fieldbus H1 포트 (트렁크 케이블로 반영)"
+    if r.io == "FF":
+        if r.system in ("-", "?", "", None):
+            return None, "시스템 미정"
+        return "field", "F"
     if r.io == "Serial/Comm":
         return "comm", ""
     if r.io not in HW_IO:
@@ -516,7 +532,8 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
         if route == "ucp":
             continue
         members.sort(key=lambda r: (r.dwg or "", r.page or 0, *_xy(r), r.tag))
-        chunks = _spatial(members, cap, G) if G else [members[i:i + cap] for i in range(0, len(members), cap)]
+        c_ = max(1, int(float(v.get("ff_seg") or 12))) if cls == "F" else cap     # FF JB = one H1 segment
+        chunks = _spatial(members, c_, G) if G else [members[i:i + c_] for i in range(0, len(members), c_)]
         for ch in chunks:
             boxes.append({"key": (route, area, sys_, cls, is_), "pkg": route == "pkg", "rows": list(ch),
                           "pts": [G.loc(r)[0] for r in ch] if G else [None] * len(ch)})
@@ -535,13 +552,13 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
     for key, bl in sorted(by_key.items(), key=lambda kv: [str(x) for x in kv[0]]):
         route, area, sys_, cls, is_ = key
         bl.sort(key=far)
-        unit = "T" if cls == "R" else "P"
+        unit = "T" if cls == "R" else "S" if cls == "F" else "P"
         sl = SYS_LETTER.get(sys_, "M")
         base = f"JB-{area}-{sl}{cls}{'I' if is_ else ''}"
         for k, bx in enumerate(bl, 1):
             ch = bx["rows"]
             jb = sid("JB") if simple else base + (f"-{k:02d}" if route != "pkg" or len(bl) > 1 else "")
-            size, msize = JB.size_for(len(ch), v)
+            size, msize = JB.size_for(len(ch), v) if cls != "F" else (max(1, int(float(v.get("ff_seg") or 12))), 1)
             moved = False
             if jb in moves and moves[jb] in slot_by:
                 s_ = slot_by[moves[jb]]
@@ -558,7 +575,7 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                 how += f" (JB {bx.get('how') or ''})"
                 G.geo["jbs"].append([jb, round(pj[0], 1), round(pj[1], 1), sys_, bx.get("slot", ""),
                                      bx.get("slot_label", ""), moved, CLS_NAME[cls], len(ch), f"{size}{unit}"])
-            jrow = {"no": jb, "kind": "패키지 Skid" if route == "pkg" else "필드", "area": area, "system": sys_,
+            jrow = {"no": jb, "kind": "패키지 Skid" if route == "pkg" else "Fieldbus 커플러" if cls == "F" else "필드", "area": area, "system": sys_,
                     "cls": CLS_NAME[cls], "is": "IS" if is_ else "Non-IS", "size": f"{size}{unit}",
                     "used": len(ch), "spare": size - len(ch), "fill": round(len(ch) / size, 3),
                     "multi": mc, "multi_size": f"{msize}{unit}", "dwgs": ", ".join(sorted({r.dwg for r in ch if r.dwg})),
@@ -568,10 +585,12 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                     "x_m": round(pj[0] * layout.m_per_pt, 1) if pj else None,
                     "y_m": round(pj[1] * layout.m_per_pt, 1) if pj else None}
             jrow.update(JB.spec(jrow, v))
+            if cls == "F":
+                jrow.update(multi_size="트렁크 1P", terminals=len(ch) * 3 + 3, spare=size - len(ch))
             jbs.append(jrow)
             for r in ch:
                 io = "RTD" if r.io == "TC/RTD" else r.io
-                spec = _spec(v[f"{io}_form"], v[f"{io}_sq"], v[f"{io}_shield"])
+                spec = v["FF_spec"] if io == "FF" else _spec(v[f"{io}_form"], v[f"{io}_sq"], v[f"{io}_shield"])
                 fl, how_f = float(v["len_field"]), f"계기→JB {v['len_field']}m 가정"
                 pi = G.loc(r) if pj else (None, "")
                 if pi[0]:
@@ -582,13 +601,14 @@ def build(rows, s: dict, area_map: dict | None = None, layout=None):
                                "to": jb, "to_type": "JB", "spec": spec, "io": r.io, "system": r.system,
                                "is": "IS" if is_ else "Non-IS", "length": _round_len(fl, v),
                                "area": area, "dwg": r.dwg, "coord": r.coord, "unit": r.unit,
-                               "basis": f"{io} → {spec} (케이블 설정) · {how_f}"})
-            spec = _spec(f"{msize}{unit}", v["multi_sq"], mshield)
+                               "basis": (f"Fieldbus 스퍼 → {spec}" if io == "FF" else f"{io} → {spec} (케이블 설정)") + f" · {how_f}"})
+            spec = v["FF_spec"] if cls == "F" else _spec(f"{msize}{unit}", v["multi_sq"], mshield)
             cables.append({"no": uniq(mc), "kind": "멀티", "frm": jb, "frm_type": "JB", "to": room_, "to_type": "룸",
                            "spec": spec, "io": CLS_NAME[cls], "system": sys_, "is": "IS" if is_ else "Non-IS",
                            "length": _round_len(tl, v), "area": area, "dwg": "", "coord": "",
                            "unit": ch[0].unit, "pairs_used": len(ch),
-                           "basis": f"사용 {len(ch)}{unit} · 케이블 스페어 {spare:.0%} · {v['multi_sizing']} · {how}"})
+                           "basis": (f"Fieldbus 트렁크 (H1 세그먼트 1개, 계기 {len(ch)}대 / {size}대) · {how}" if cls == "F" else
+                                     f"사용 {len(ch)}{unit} · 케이블 스페어 {spare:.0%} · {v['multi_sizing']} · {how}")})
     if G:
         G.geo["slots"] = [[s_["id"], s_["x"], s_["y"], s_["kind"], s_["label"]] for s_ in slots]
         G.geo["stations"] = JB.stations([{"no": j[0], "x": j[1], "y": j[2], "slot": j[4], "slot_label": j[5]}
