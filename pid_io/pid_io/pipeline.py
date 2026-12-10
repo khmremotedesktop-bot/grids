@@ -122,6 +122,8 @@ def summarize(rows, concept: Concept):
         by[key] = by.get(key, 0) + 1
     hw = sum(v for (o, s, io), v in by.items() if io in HW and s not in ("-", "?"))
     comm = sum(v for (o, s, io), v in by.items() if io == "Serial/Comm")
+    ff = sum(v for (o, s, io), v in by.items() if io == "FF")
+    ff_ports = sum(v for (o, s, io), v in by.items() if io == "FF H1")
     per_origin = {o: {"rows": sum(1 for r in inst if r.origin == o),
                       "hw": sum(v for (oo, s, io), v in by.items() if oo == o and io in HW and s not in ("-", "?")),
                       "comm": sum(v for (oo, s, io), v in by.items() if oo == o and io == "Serial/Comm")}
@@ -135,7 +137,7 @@ def summarize(rows, concept: Concept):
     status = {}
     for r in inst:
         status[r.status] = status.get(r.status, 0) + 1
-    return {"rows": len(inst), "functions": len(rows) - len(inst), "hw": hw, "comm": comm,
+    return {"rows": len(inst), "functions": len(rows) - len(inst), "hw": hw, "comm": comm, "ff": ff, "ff_ports": ff_ports,
             "per_origin": per_origin, "per_system": per_sys, "cards": cards,
             "cards_total": sum(cards.values()), "status": status}
 

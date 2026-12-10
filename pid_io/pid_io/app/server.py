@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.25"                                      # pid_io version shown in handoff files
+VERSION = "v13.26"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -1400,7 +1400,7 @@ def save_typical(f: Path, data: bytes):
 def cable_view(name: str):
     s, res, lay = cable_result(name)
     tr = cable.TR.build(res, lay, s, _plot_dec(name))
-    trunk_areas = sorted({j["area"] for j in res["jbs"] if j["kind"] == "필드"}
+    trunk_areas = sorted({j["area"] for j in res["jbs"] if j["kind"] in ("필드", "Fieldbus 커플러")}
                          | {c.get("unit") or "00" for c in res["cables"] if c["kind"] in ("패키지", "통신")})
     return {"schema": cable.SCHEMA, "values": s["values"], "trunk": s["trunk"], "preset": s.get("preset", ""),
             "presets": cable.list_presets(HOME), "changed": len(cable.changed(s)), "company_preset": COMPANY_PRESET,

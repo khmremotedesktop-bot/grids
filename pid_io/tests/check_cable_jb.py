@@ -60,6 +60,11 @@ def check_res(where, rows, s, res, layout=None):
         n = j["used"]
         if n != len(j["tags"]):
             fail(where, f"{j['no']} 사용 수 != 태그 수")
+        if j.get("cls") == "Fieldbus":                 # v13.26 FF JB = one H1 segment, one trunk
+            seg = max(1, int(float(v.get("ff_seg") or 12)))
+            if n > seg or _n(j["size"]) != seg or j.get("multi_size") != "트렁크 1P":
+                fail(where, f"{j['no']} Fieldbus 세그먼트 규칙 위반 n={n} seg={seg} {j.get('multi_size')}")
+            continue
         if n > cap:
             fail(where, f"{j['no']} 용량 초과 {n} > {cap}")
         T, M = _n(j["size"]), _n(j.get("multi_size", j["size"]))

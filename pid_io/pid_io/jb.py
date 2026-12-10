@@ -263,7 +263,9 @@ def place(jbs, G, v, moves=None):
     rad = float(v["jb_radius"])
     rf, fmin = float(v["route_factor"]), float(v["field_min"])
     reach, bonus, smax = float(v["rack_reach"]), float(v["st_bonus"]), max(1, int(float(v["st_max"])))
-    cap = capacity(v)
+    cap0 = capacity(v)
+    ffc = max(1, int(float(v.get("ff_seg") or 12)))
+    capk = lambda key: ffc if len(key) > 3 and key[3] == "F" else cap0      # Fieldbus JB = one H1 segment (v13.26)
 
     def trunk(p):
         d = R.dist[R.free(p)]
@@ -311,7 +313,7 @@ def place(jbs, G, v, moves=None):
             if not j["rows"]:
                 continue
             mates = [o for o in jbs if o is not j and o["key"] == j["key"] and o["_s"] and o["rows"]
-                     and len(o["rows"]) + len(j["rows"]) <= cap
+                     and len(o["rows"]) + len(j["rows"]) <= capk(j["key"])
                      and L.dist((j["_s"]["x"], j["_s"]["y"]), (o["_s"]["x"], o["_s"]["y"])) <= 2 * rad]
             if mates:
                 o = min(mates, key=lambda o: L.dist((j["_s"]["x"], j["_s"]["y"]), (o["_s"]["x"], o["_s"]["y"])))
@@ -338,7 +340,7 @@ def place(jbs, G, v, moves=None):
                 return -(d[1] - d[0]) if len(d) > 1 else 0
             for r, p in sorted(pool, key=gap):
                 for j in sorted(js, key=lambda j: L.dist(p, (j["_s"]["x"], j["_s"]["y"]))):
-                    if len(new[id(j)]) < cap:
+                    if len(new[id(j)]) < capk(key):
                         new[id(j)].append((r, p))
                         break
             for j in js:

@@ -347,9 +347,33 @@ def assign(symbols: list[Symbol], io_proto: dict, concept: Concept, notes: dict 
                 r.io = "TC/RTD"
                 r.inform.append("RTD 직결 (G05)")
 
+    # ------------------------------------------------ Fieldbus devices (G01, v13.26)
+    if str(concept.get("G01", "")).startswith("Fieldbus"):
+        cv = str(concept.get("G07", "")).endswith("제어밸브")
+        for r in rows:
+            if r.kind != "instrument" or r.system != "DCS" or r.origin in ("스페어", "타부서", "패키지"):
+                continue
+            if any("ESD→DCS" in x for x in r.inform):         # SIS transmitters stay 4-20mA even when integrated (A01)
+                continue
+            tx = r.io == "AI" and re.fullmatch(r"[A-Z]{1,3}T", r.func or "") and r.func != "AT"
+            valve = cv and r.io == "AO" and re.fullmatch(r"FV|LV|PV|TV|HV|PDV", r.func or "")
+            if tx or valve:
+                r.io, r.signal = "FF", "Fieldbus (FF H1)"
+                r.inform.append("Fieldbus 계기 (G01" + (", G07" if valve else "") + ")")
+
     # ------------------------------------------------ user decisions (review step)
     from .decisions import apply_rows
     rows = apply_rows(rows, decisions.get("rows") or {})
+
+    # ------------------------------------------------ Fieldbus H1 ports: one per segment (G06)
+    seg = max(1, int(concept.num("G06", 12) or 12))
+    ffn = _count(r.system for r in rows if r.io == "FF" and r.kind == "instrument")
+    for sys_, n in sorted(ffn.items()):
+        k = math.ceil(n / seg)
+        for i in range(k):
+            rows.append(Row("", f"{sys_}-FF-H1-{i + 1:02d}", "", "FF", f"FF H1 포트 (세그먼트 {i + 1})", "", "", "CCR", sys_,
+                            "FF H1", "Fieldbus (FF H1)", 0, "", 1.0, "확정", [], "FF_PORT", origin="Typical파생",
+                            basis=f"G06 세그먼트당 {seg}대 · {sys_} Fieldbus 계기 {n}대 → ceil({n}/{seg}) = {k} 포트"))
 
     # ------------------------------------------------ spares
     counts = {}
