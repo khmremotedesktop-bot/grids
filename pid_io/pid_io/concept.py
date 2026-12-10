@@ -33,6 +33,7 @@ ITEM_STATUS = {
     "D05": ("planned", "미적용 - Standby 기동 Typical 정의 필요"),
     "D07": ("planned", "미적용 - 팬 장비 인식 필요"),
     "G04": ("planned", "미적용 - 유량계 통신 Typical 정의 필요"),
+    "K08": ("info", "기록용 - IO 수량에 영향 없음"),
     "H06": ("info", "케이블로 연결 - STEP 6 IS / Non-IS(JB·멀티·트레이 분리)가 이 값을 따름. '위험지역 계기 IS'는 "
                     "위험지역 구분도가 없어 전부 Non-IS로 계산 (가정). IO 수량에는 영향 없음"),
 }
@@ -75,6 +76,42 @@ MOV_POINTS = [
     ("{F}", "-ESD", "ESD 닫기 (하드와이어)", "ESD", "DO", f"E06={MOV_COMM_ESD}"),
 ]
 E_GROUP = "E. On/Off 밸브 · MOV (XV/SDV/BDV/MOV)"
+
+# v13.25 K: signals from other disciplines (electrical / HVAC / fire). They are not on the P&ID, so the
+# user enters how many units there are; each unit gets the points of its IF- typical below.
+# Points per unit are an ASSUMPTION (the reference index has none of these) - shown on screen and in
+# the index basis column so the company standard can be checked. Default 0 = nothing changes.
+K_GROUP = "K. 타부서 인터페이스 (전기 · HVAC · 소방)"
+IF_HW, IF_COMM = "하드와이어", "통신(ECMS)"
+_NUM = dict(type="숫자", value=0, default=0, choices=[], basis="가정 - 회사 기준 확인", status="applied", status_note="")
+K_ITEMS = [
+    ("K01", dict(_NUM, name="UPS 대수", effect="1대당 DI 3: 공통 경보 · 바이패스 운전 · 배터리 저전압 → DCS")),
+    ("K02", dict(_NUM, name="DC 충전기 대수", effect="1대당 DI 2: 충전기 고장 · AC 전원 상실 → DCS")),
+    ("K03", dict(_NUM, name="배전반 · 변압기 공통 경보 (면수)", effect="1면당 DI 1: 공통 경보 → DCS")),
+    ("K04", dict(type="선택", value=IF_HW, default=IF_HW, choices=[IF_HW, IF_COMM], name="전기 신호 연결 방식 (K01~K03)",
+                 effect="통신(ECMS)이면 K01~K03 DI 대신 ECMS 통신 1점", basis="", status="applied", status_note="")),
+    ("K05", dict(_NUM, name="HVAC 룸 수", effect="1룸당 DI 2: HVAC 운전 · 고장 → DCS / DO 1: 가스 감지 시 HVAC 정지 · 댐퍼 닫힘 → F&G (A02 OFF면 ESD)")),
+    ("K06", dict(_NUM, name="화재수신반 (FACP) 대수", effect="1대당 DI 2: 화재 경보 · 수신반 고장 → F&G (A02 OFF면 ESD)")),
+    ("K07", dict(_NUM, name="소화설비 (Deluge · 가스소화) 대수", effect="1대당 DI 2: 방출 확인 · 고장 / DO 1: 방출 명령 → F&G (A02 OFF면 ESD)")),
+    ("K08", dict(type="선택", value="범위 밖 (통신 공종)", default="범위 밖 (통신 공종)",
+                 choices=["범위 밖 (통신 공종)", "IO 있음 - 별도 협의"], name="통신 설비 (CCTV · PAGA · 전화)",
+                 effect="IO 없음. 범위 경계를 적어 두는 칸", basis="", status="info", status_note="기록용 - IO 수량에 영향 없음")),
+]
+# (typical, unit item, tag prefix, name, [(suffix, desc, system, io, cond)]); system '@FG' = F&G, or ESD when A02 OFF
+IF_TYPICALS = [
+    ("IF-UPS", "K01", "UPS", "UPS", [("-CA", "UPS 공통 경보", "DCS", "DI", f"K04={IF_HW}"),
+                                    ("-BYP", "UPS 바이패스 운전", "DCS", "DI", f"K04={IF_HW}"),
+                                    ("-BL", "UPS 배터리 저전압", "DCS", "DI", f"K04={IF_HW}")]),
+    ("IF-BC", "K02", "BC", "DC 충전기", [("-FLT", "충전기 고장", "DCS", "DI", f"K04={IF_HW}"),
+                                       ("-ACF", "충전기 AC 전원 상실", "DCS", "DI", f"K04={IF_HW}")]),
+    ("IF-SWGR", "K03", "SWGR", "배전반 · 변압기", [("-CA", "배전반 · 변압기 공통 경보", "DCS", "DI", f"K04={IF_HW}")]),
+    ("IF-HVAC", "K05", "HVAC", "HVAC 룸", [("-RUN", "HVAC 운전", "DCS", "DI", ""), ("-FLT", "HVAC 고장", "DCS", "DI", ""),
+                                         ("-SD", "HVAC 정지 · 댐퍼 닫힘 (가스 감지)", "@FG", "DO", "")]),
+    ("IF-FACP", "K06", "FACP", "화재수신반", [("-FA", "화재 경보", "@FG", "DI", ""), ("-FLT", "수신반 고장", "@FG", "DI", "")]),
+    ("IF-FS", "K07", "FS", "소화설비", [("-REL", "소화 방출 확인", "@FG", "DI", ""), ("-FLT", "소화설비 고장", "@FG", "DI", ""),
+                                     ("-CMD", "소화 방출 명령", "@FG", "DO", "")]),
+]
+IF_ECMS = ("IF-ECMS", "ECMS", [("-COMM", "ECMS 통신 (전기 신호 K01~K03 대체)", "DCS", "COMM", f"K04<>{IF_HW}")])
 
 
 @dataclass
@@ -125,6 +162,7 @@ class Concept:
             self.points = [p for p in self.points if p.typical != "PKG-HARDWIRED"] + \
                 [dataclasses.replace(p, typical="PKG-HARDWIRED") for p in hyb]
         self._add_mov()
+        self._add_k()
         self.packages = []
         for r in wb["Package_Concept"].iter_rows(min_row=5, values_only=True):
             if r[0] and str(r[0]) != "합계":
@@ -151,6 +189,35 @@ class Concept:
                               [(k, self.items[k]) for k in ks[at:]])
         if not any(p.typical == "MOV" for p in self.points):
             self.points += [Point("MOV", f, sx, d, sy, io, 1, c) for f, sx, d, sy, io, c in MOV_POINTS]
+
+    def _add_k(self):
+        """Older workbooks: add group K (before H) and the IF- typical points."""
+        if not any(k.startswith("K") for k in self.items):
+            try:
+                from .protect import load_values
+                saved = (load_values(self.path.parent) or {}).get("items") or {}
+            except Exception:
+                saved = {}
+            new = []
+            for iid, d in K_ITEMS:
+                it = dict(d, group=K_GROUP, choices=list(d["choices"]), injected=True)
+                v = saved.get(iid)
+                if v is not None and (not it["choices"] or v in it["choices"]):
+                    it["value"] = v
+                new.append((iid, it))
+            ks = list(self.items)
+            at = next((i for i, k in enumerate(ks) if k.startswith("H")), len(ks))
+            self.items = dict([(k, self.items[k]) for k in ks[:at]] + new + [(k, self.items[k]) for k in ks[at:]])
+        if not any(p.typical.startswith("IF-") for p in self.points):
+            for typ, _iid, _pre, _nm, pts in IF_TYPICALS + [(IF_ECMS[0], "", IF_ECMS[1], "", IF_ECMS[2])]:
+                self.points += [Point(typ, "{F}", sx, d, sy, io, 1, c) for sx, d, sy, io, c in pts]
+
+    def interface_units(self):
+        """[(typical, unit item, prefix, name, units)] for group K; ECMS as one unit when any electrical unit exists."""
+        out = [(t, i, pre, nm, self.qty(i)) for t, i, pre, nm, _ in IF_TYPICALS if i in self.items]
+        elec = sum(n for t, i, *_x, n in out if i in ("K01", "K02", "K03"))
+        out.append((IF_ECMS[0], "K04", IF_ECMS[1], "ECMS", 1 if elec else 0))
+        return out
 
     # ---------------------------------------------------------- editing
     def set(self, iid, value):
@@ -281,6 +348,8 @@ class Concept:
         return int(self.num(str(q), 0))
 
     def system(self, s: str) -> str:
+        if s == "@FG":
+            return "F&G" if self.on("A02") else "ESD"
         return self._sval(s[1:]) if s.startswith("@") else s
 
     def changed(self):

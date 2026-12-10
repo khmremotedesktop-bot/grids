@@ -16,7 +16,7 @@ from .io_assign import Row
 IO_COLS = ["AI", "AO", "DI", "DO", "DI(MCC)", "DO(MCC)", "DO-SOV"]
 
 
-ORIGINS = ["도면인식", "Typical파생", "트레인복제", "대수복제", "장비Typical", "패키지", "스페어"]
+ORIGINS = ["도면인식", "Typical파생", "트레인복제", "대수복제", "장비Typical", "패키지", "타부서", "스페어"]
 SYSTEMS = ["DCS", "ESD", "F&G", "PKG PLC"]
 HW = ["AI", "AO", "DI", "DO"]
 

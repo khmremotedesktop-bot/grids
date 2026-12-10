@@ -20,7 +20,7 @@ from .io_assign import assign
 from .notes import PageNotes, read_notes
 
 PROTO = Path(__file__).resolve().parent.parent / "protocols"
-ORIGINS = ["도면인식", "Typical파생", "트레인복제", "대수복제", "장비Typical", "패키지", "스페어"]
+ORIGINS = ["도면인식", "Typical파생", "트레인복제", "대수복제", "장비Typical", "패키지", "타부서", "스페어"]
 HW = ("AI", "AO", "DI", "DO", "TC/RTD")
 
 

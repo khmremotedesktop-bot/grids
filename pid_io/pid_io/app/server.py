@@ -52,7 +52,7 @@ def _home0() -> Path:
 
 
 HOME = _home0().resolve()
-VERSION = "v13.24"                                      # pid_io version shown in handoff files
+VERSION = "v13.25"                                      # pid_io version shown in handoff files
 
 KINDS = {"pdf": ".pdf", "template": ".xlsx", "ref": ".xlsx", "concept": ".xlsx", "plot": ".pdf", "plotref": ".pdf",
          "model3d": ".html", "other3d": ".json"}
@@ -754,7 +754,7 @@ def concept_view(name: str):
             pk.append({"tag": p["tag"], "dwg": p.get("dwg"), "title": p.get("name"), "units": "",
                        "conn": p.get("conn"), "typical": p.get("typical"), "source": "Package_Concept",
                        "qty": p.get("qty"), "later": False})
-    typs = sorted({p.typical for p in con.points if p.typical.startswith(("MTR-", "PKG-"))})
+    typs = sorted({p.typical for p in con.points if p.typical.startswith(("MTR-", "PKG-", "IF-"))})
     d = dec.load(pdir(name))
     return {"groups": groups, "packages": pk, "changed": len(con.changed()), "overlay_default": con.on("I03"),
             "notes": _note_items(name), "typicals": {t: _typical_view(con, t) for t in typs},
