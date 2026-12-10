@@ -204,6 +204,9 @@ body:not(.expert) .xp{display:none !important}
 .vcb{position:absolute;top:8px;right:8px;background:#2c7fc0;color:#fff;font-size:11px;padding:1px 7px;border-radius:9px}
 .vio{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.vio i{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:5px;background:#eef1f4}
 .vio .AI{background:#dff0e6}.vio .AO{background:#e4effa}.vio .DI{background:#fff1d6}.vio .DO{background:#fde3e1}.vio .CM{background:#ece6fa}.vio .PW{background:#f1f1f1;color:#777}
+.ifsum{background:#f6f3fc;border:1px solid #ddd3f3;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}.ifsum>span:first-of-type{font-weight:700;color:#5a3fb0}
+.vcc.ifc{cursor:default}.vcc.ifc:hover{transform:none;box-shadow:none}.vcc.ifc.on{border:2px solid #7e66cb;background:#faf8fe}
+.ifn{font-size:11px;color:#8a95a0;font-weight:400;margin-left:4px}.ifq{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:4px 0}.ifq input{width:70px}.ift{font-weight:700;color:#5a3fb0}
 </style>
 </head>
 <body>
@@ -1236,20 +1239,22 @@ function vcSvg(kind, lines) {
   const pw = lines.filter(x => x[1] === "PW"); lines = lines.filter(x => x[1] !== "PW");
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`, x = 34, y = 128;
   if (kind === "pkg") s += `<rect x="6" y="36" width="62" height="84" rx="6" fill="#fff7ec" stroke="#7a8691"/><text x="37" y="74" font-size="12" text-anchor="middle" font-weight="700">벤더</text><text x="37" y="90" font-size="12" text-anchor="middle" font-weight="700">PLC</text>`;
+  else if (kind.startsWith("box:")) { const w = kind.slice(4).split(" · ");
+    s += `<rect x="6" y="36" width="62" height="84" rx="6" fill="#f1ece4" stroke="#7a8691"/>` + w.map((t, i) => `<text x="37" y="${80 - (w.length - 1) * 8 + i * 16}" font-size="${t.length > 4 ? 10.5 : 12}" text-anchor="middle" font-weight="700">${esc(t)}</text>`).join(""); }
   else { s += `<path d="M${x-16},${y-10} L${x+16},${y+10} L${x+16},${y-10} L${x-16},${y+10} Z" fill="#fff" ${sw}/><line x1="${x}" y1="${y}" x2="${x}" y2="${y-22}" ${sw}/><line x1="${x-30}" y1="${y}" x2="${x-16}" y2="${y}" ${sw}/><line x1="${x+16}" y1="${y}" x2="${x+30}" y2="${y}" ${sw}/>`;
     if (kind === "cv") s += `<path d="M${x-13},${y-22} A13 11 0 0 1 ${x+13},${y-22} Z" fill="#fff" ${sw}/>`;
     if (kind === "xv") s += `<rect x="${x-11}" y="${y-41}" width="22" height="19" fill="#fff" ${sw}/><text x="${x}" y="${y-27}" font-size="10" text-anchor="middle">S</text>`;
     if (kind === "mov") s += `<circle cx="${x}" cy="${y-33}" r="11" fill="#fff" ${sw}/><text x="${x}" y="${y-29}" font-size="11" text-anchor="middle" font-weight="700">M</text>`; }
-  const order = ["DCS","SYS","ESD","MCC"], used = order.filter(t => lines.some(l => l[2] === t) || (t === "MCC" && pw.length));
-  const name = {DCS:"DCS", ESD:"ESD", SYS:"DCS/ESD", MCC:"MCC"}, fill = {DCS:"#e9f1fa", ESD:"#fbe9ec", SYS:"#eef0f8", MCC:"#f1ece4"};
+  const order = ["DCS","SYS","ESD","F&G","MCC"], used = order.filter(t => lines.some(l => l[2] === t) || (t === "MCC" && pw.length));
+  const name = {DCS:"DCS", ESD:"ESD", SYS:"DCS/ESD", MCC:"MCC", "F&G":"F&G"}, fill = {DCS:"#e9f1fa", ESD:"#fbe9ec", SYS:"#eef0f8", MCC:"#f1ece4", "F&G":"#fdf0e0"};
   const tg = {}; used.forEach((t, i) => { tg[t] = 10 + i * (used.length > 2 ? 48 : 56);
     s += `<rect x="282" y="${tg[t]}" width="72" height="36" rx="5" fill="${fill[t]}" stroke="#7a8691"/><text x="318" y="${tg[t]+22}" font-size="12" text-anchor="middle" font-weight="700">${name[t]}</text>`; });
-  const via = kind !== "pkg", jx = 168, vx = 262;
+  const via = kind !== "pkg" && !kind.startsWith("box:"), jx = 168, vx = 262;
   if (via && lines.length) s += `<rect x="${jx}" y="18" width="38" height="100" rx="5" fill="#fff7ec" stroke="#7a8691"/><text x="${jx+19}" y="72" font-size="12" text-anchor="middle" font-weight="700">JB</text>`;
   const n = lines.length, gap = n > 1 ? Math.min(17, 96 / (n - 1)) : 0;
   lines.forEach(([lab, io, t], i) => {
     const y0 = 68 - (n - 1) * gap / 2 + i * gap, y1 = tg[t] + 18 + ((i % 3) - 1) * 6, col = VC_COL[io] || "#555", dash = io === "CM" ? 'stroke-dasharray="5 3"' : "";
-    const x0 = kind === "pkg" ? 68 : 52, v = vx - (i % 4) * 4;
+    const x0 = via ? 52 : 68, v = vx - (i % 4) * 4;
     s += via ? `<polyline points="${x0},${y0} ${jx},${y0}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/><polyline points="${jx+38},${y0} ${v},${y0} ${v},${y1} 282,${y1}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/>`
              : `<polyline points="${x0},${y0} ${v},${y0} ${v},${y1} 282,${y1}" fill="none" stroke="${col}" stroke-width="1.8" ${dash}/>`;
     s += `<text x="${x0 + 4}" y="${y0-3}" font-size="${n > 5 ? 10 : 11}" fill="${col}" font-weight="600">${esc(lab)}</text>`; });
@@ -1257,6 +1262,7 @@ function vcSvg(kind, lines) {
   return s + "</svg>";
 }
 function vcBlock(gid) {
+  if (gid === "K") return ifBlock();
   const rows = VC_ROWS[gid]; if (!rows) return "";
   const V = vcVals();
   return rows.map(r => { const pick = vcPick(r, V);
@@ -1267,6 +1273,33 @@ function vcBlock(gid) {
         <div class="t">${esc(c.t)}</div><div class="s">${esc(c.s)}</div>${vcSvg(r.kind, L)}<div class="vio">${chips || "<i>IO 없음</i>"}</div></div>`; }).join("");
     return `<div class="vcr"><div class="vch"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span>${pick < 0 ? `<span class="chip y">카드에 없는 조합 - 아래 항목 값대로 계산</span>` : ""}</div><div class="vcg">${cards}</div></div>`; }).join("")
     + `<p class="def" style="margin:2px 0 14px">카드 = 이 종류 밸브 전체에 적용. 1대당 IO 기준. 특정 밸브만 다르게 하려면 STEP 4 검토에서 그 밸브만 바꾸기.</p>`;
+}
+/* v13.25 K 타부서 인터페이스: 도면에 없는 전기 · HVAC · 소방 신호. 대수 × 1대당 점수(가정). 1대당 점수표 = 기준, 화면 · 인덱스 근거 열에 그대로. */
+const IF_ROWS = [["전기 (UPS · 충전기 · 배전반)", "K04 = 하드와이어면 DI, 통신(ECMS)이면 ECMS 통신 1점으로 대체", [["IF-UPS","K01","UPS"],["IF-BC","K02","DC 충전기"],["IF-SWGR","K03","배전반 · 변압기"],["IF-ECMS","K04","ECMS 통신"]]],
+ ["HVAC", "가스 감지 시 정지 · 댐퍼 닫힘 명령은 F&G (A02 OFF면 ESD)", [["IF-HVAC","K05","HVAC 룸"]]],
+ ["소방", "F&G로 받음 (A02 OFF면 ESD)", [["IF-FACP","K06","화재수신반"],["IF-FS","K07","소화설비"]]]];
+function ifBlock() {
+  const I = {}; for (const g of S.concept.groups) for (const it of g.items) I[it.id] = it;
+  const T = S.concept.typicals || {};
+  const elec = ["K01","K02","K03"].reduce((a, k) => a + (+(I[k] || {}).value || 0), 0);
+  let grand = {};
+  const rows = IF_ROWS.map(([name, sub, list]) => `<div class="vcr"><div class="vch"><b>${esc(name)}</b><span>${esc(sub)}</span></div><div class="vcg">${list.map(([typ, id, nm]) => {
+    const it = I[id]; if (!it) return "";
+    const ecms = typ === "IF-ECMS", n = ecms ? (elec && String(I.K04.value) !== "하드와이어" ? 1 : 0) : (+it.value || 0);
+    const all = T[typ] || [], act = all.filter(p => p.active);
+    if (ecms && !act.length) return "";
+    const per = {}; act.forEach(p => { const k = (p.io === "COMM" ? "통신" : p.io) + (p.system !== "DCS" ? "·" + p.system : ""); per[k] = (per[k] || 0) + 1; });
+    Object.entries(per).forEach(([k, v]) => grand[k] = (grand[k] || 0) + v * n);
+    const L = act.map(p => [`${p.io === "COMM" ? "통신" : p.io} ${p.desc.replace(/\s*\(.*\)$/, "")}`, p.io === "COMM" ? "CM" : p.io, p.system]);
+    const chips = Object.entries(per).map(([k, v]) => `<i class="${k.startsWith("통신") ? "CM" : k.slice(0,2)}">${esc(k)} ${v}</i>`).join("");
+    const off = all.length && !act.length;
+    return `<div class="vcc ifc ${n ? "on" : ""}"><div class="t">${esc(nm)} <span class="ifn">${id}</span></div>
+      <div class="s">${ecms ? "K01~K03 전기 신호를 통신으로 받음 (전기 설비가 1대 이상일 때)" : off ? "K04 = 통신(ECMS)라 하드와이어 없음" : "1대당 " + (Object.entries(per).map(([k, v]) => k + " " + v).join(" · ") || "-")}</div>
+      ${off ? "" : vcSvg("box:" + nm, L)}
+      <div class="ifq">${ecms ? `<span>1점</span>` : `<span>대수</span>${control(it)}`}<span class="ift">${n && !off ? "= " + Object.entries(per).map(([k, v]) => `${k} ${v * n}`).join(" · ") : off ? "" : "0대 - IO 없음"}</span></div>
+      <div class="vio">${chips}</div></div>`; }).join("")}</div></div>`).join("");
+  const tot = Object.entries(grand).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(" · ");
+  return `<div class="ifsum"><b>타부서 IO 합계</b> <span>${tot || "없음 (대수 0)"}</span><span class="def">1대당 점수는 가정입니다 (레퍼런스 인덱스에 없음). 회사 기준과 다르면 알려 주세요. 인덱스 '근거' 열에 'K01 UPS 2대 × IF-UPS (1대당 DI 3, 가정)'처럼 적힙니다. 케이블 길이는 아직 안 셈 (건물 위치 필요).</span></div>${rows}`;
 }
 function vcBind(m) {
   m.querySelectorAll("[data-vc]").forEach(el => el.onclick = async () => {
@@ -1281,7 +1314,7 @@ const BH = {k:null, kp:null, err:""};
 const BH_CARDS = [
  ["① 범위 · 시스템", [
   {t:"시스템 · 범위", c:"#2c7fc0", w:"STEP 3 · A", g:["A"], to:["c","A"], r:[["c","A01","ESD (SIS)"],["c","A02","F&G 별도"],["c","A03","벤더 PLC 내부 IO 포함"],["c","A05","DCS 소프트 태그 시트"]]},
-  {t:"타부서 인터페이스", c:"#7e66cb", w:"STEP 3 · A / STEP 6", ids:["A04","mcc_from","mcc_mode"], to:["c","A"], r:[["c","A04","전기: MCC 신호"],["k","mcc_from","전기: MCC 신호 출발점"],["k","mcc_mode","전기: MCC 케이블"],["x","UPS · 충전기 · HVAC · 소방 알람","추가 예정"]]},
+  {t:"타부서 인터페이스", c:"#7e66cb", w:"STEP 3 · A · K / STEP 6", ids:["A04","mcc_from","mcc_mode","K01","K02","K03","K04","K05","K06","K07","K08"], to:["c","K"], r:[["c","A04","전기: MCC 신호"],["k","mcc_mode","전기: MCC 케이블"],["m",["K01","K02","K03"],"전기: UPS · 충전기 · 배전반 (대)"],["c","K05","HVAC 룸"],["m",["K06","K07"],"소방: 수신반 · 소화설비 (대)"]]},
   {t:"도면 읽기", c:"#5b6773", w:"STEP 3 · B", g:["B"], to:["c","B"], r:[["c","B01","동일 트레인 노트"],["c","B04","HOLD 계기"],["c","B05","Future · Spare 계기"],["c","B10","같은 태그가 여러 시트에"]]}]],
  ["② Typical (계기 1개 · 장비 1대당 IO)", [
   {t:"계기 · 신호", c:"#15ad60", w:"STEP 3 · G", g:["G"], to:["c","G"], r:[["c","G01","전송기 신호"],["c","G02","SIS 전송기"],["c","G05","온도"],["c","G03","분석기 Fault DI"]]},

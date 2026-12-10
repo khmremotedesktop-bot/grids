@@ -465,6 +465,7 @@ def explain_io(rows, concept):
            "대수복제": "'ONLY ONE IS SHOWN' 노트(B03) × (대수 − 1)",
            "장비Typical": "모터 Typical (D01: DOL = Run DI·Fault DI·Start DO·Stop DO …) × 모터 수",
            "패키지": "패키지 Typical (C01/Package_Concept) × 패키지 단위 수 + C09 Allowance",
+           "타부서": "타부서 인터페이스 (K01~K07 대수 × 1대당 점수, 가정 - 회사 기준 확인)",
            "스페어": "시스템·IO 종류별 ceil(IO 수 × 스페어율 H01~H04)"}
     for o, n in org.most_common():
         io = Counter(r.io for r in hw if r.origin == o)

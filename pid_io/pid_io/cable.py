@@ -285,6 +285,8 @@ def classify(r, v: dict):
         return None, "DCS 소프트 태그"
     if r.origin == "스페어":
         return None, "스페어 IO (JB 스페어 페어로 반영)"
+    if r.origin == "타부서":
+        return None, "타부서 인터페이스 (케이블 미집계 - 건물 위치 필요)"
     if r.io == "Serial/Comm":
         return "comm", ""
     if r.io not in HW_IO:

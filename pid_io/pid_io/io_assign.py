@@ -303,6 +303,21 @@ def assign(symbols: list[Symbol], io_proto: dict, concept: Concept, notes: dict 
                     if r.status == "확정":
                         r.status = "검토필요"
 
+    # ------------------------------------------------ other disciplines (group K, v13.25)
+    for typ, iid, pre, nm, n in concept.interface_units():
+        pts = list(concept.expand(typ, pre))
+        if not n or not pts:
+            continue
+        per = " · ".join(f"{k} {v}" for k, v in _count(p[5] for p in pts).items())
+        for u in range(1, n + 1):
+            for _m, fc, sfx, desc, sys_, io, _ids in pts:
+                tag = f"{fc}-{u:02d}{sfx}" if typ != "IF-ECMS" else f"{fc}{sfx}"
+                rows.append(Row("", tag, "", fc, desc, "", "", "Local Panel", sys_, IO_NAMES.get(io, io),
+                                "24VDC" if io in ("DI", "DO") else "", 0, "", 1.0, "검토필요", [], "INTERFACE",
+                                origin="타부서",
+                                basis=(f"{iid} {nm} {n}대 × {typ} (1대당 {per}, 가정 - 회사 기준 확인)" if typ != "IF-ECMS"
+                                       else f"K04 {concept.get('K04')} - K01~K03 전기 신호 대체")))
+
     # ------------------------------------------------ system-level choices
     if str(concept.get("A01", "")) == "DCS 통합":          # one integrated system
         for r in rows:
@@ -354,6 +369,13 @@ def assign(symbols: list[Symbol], io_proto: dict, concept: Concept, notes: dict 
             continue
         r.ioloc = "Skid" if (r.origin == "패키지" or r.system == "PKG PLC") else IO_LOCATION.get(r.system, "")
     return rows, log
+
+
+def _count(xs):
+    out = {}
+    for x in xs:
+        out[x] = out.get(x, 0) + 1
+    return out
 
 
 def _number_xxxx(rows):
